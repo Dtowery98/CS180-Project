@@ -4,36 +4,90 @@ import { useLayoutEffect, useRef, type PointerEvent } from "react";
 import { useSpring } from "motion/react";
 import ChatBubble from "../ui/chatBubble";
 
-// Positions are percentages of the 471 × 555 Figma card.
-const circlePortraits = [
-    { src: "/Circular-visual-01.svg", left: "35.142%", top: "67.706%" },
-    { src: "/Circular-visual-02.svg", left: "32.794%", top: "2.831%" },
-    { src: "/Circular-visual-03.svg", left: "50.318%", top: "36.488%", selected: true },
-    { src: "/Circular-visual-04.svg", left: "59.361%", top: "10.959%" },
-    { src: "/Circular-visual-05.svg", left: "10.293%", top: "49.378%" },
-    { src: "/Circular-visual-06.svg", left: "6.408%", top: "17.4%" },
+// One person shown in the circle
+export type CirclePerson = {
+    id: string;
+    name: string;
+    avatarUrl: string | null;
+    sharedCourses: string[];
+    sharedFreeHours: number;
+};
+
+// The 6 spots on Ahmed's card (percentages of the 471 × 555 Figma card).
+// Spot 2 is the big, highlighted one.
+const circleSpots = [
+    { left: "35.142%", top: "67.706%", placeholder: "/Circular-visual-01.svg" },
+    { left: "32.794%", top: "2.831%",  placeholder: "/Circular-visual-02.svg" },
+    { left: "50.318%", top: "36.488%", placeholder: "/Circular-visual-03.svg", big: true },
+    { left: "59.361%", top: "10.959%", placeholder: "/Circular-visual-04.svg" },
+    { left: "10.293%", top: "49.378%", placeholder: "/Circular-visual-05.svg" },
+    { left: "6.408%",  top: "17.4%",   placeholder: "/Circular-visual-06.svg" },
 ];
 
-function CirclePattern({ duplicate = false }: { duplicate?: boolean }) {
+// Fill order: the big spot first, then the rest
+const FILL_ORDER = [2, 0, 1, 3, 4, 5];
+
+type CircleProps = {
+    people: CirclePerson[];
+    selectedId: string | null;
+    onSelect: (id: string) => void;
+};
+
+// Put the selected person in the big spot and everyone else in the other spots
+function arrange(people: CirclePerson[], selectedId: string | null): (CirclePerson | null)[] {
+    const selected = people.find((p) => p.id === selectedId) ?? people[0];
+    const ordered = selected ? [selected, ...people.filter((p) => p !== selected)] : [];
+    const spots: (CirclePerson | null)[] = circleSpots.map(() => null);
+    FILL_ORDER.forEach((spot, i) => {
+        spots[spot] = ordered[i] ?? null;
+    });
+    return spots;
+}
+
+// What the bubble says about the selected person
+function bubbleText(person: CirclePerson) {
+    if (person.sharedCourses.length > 0) {
+        return `${person.sharedCourses.slice(0, 2).join(" + ")} together :)`;
+    }
+    return `${person.sharedFreeHours} free hours together :)`;
+}
+
+function CirclePattern({ people, selectedId, onSelect, duplicate = false }: CircleProps & { duplicate?: boolean }) {
+    const spots = arrange(people, selectedId);
+    const selected = spots[2];
+
     return (
         <div aria-hidden={duplicate || undefined} className="@container relative h-full w-full">
-            {circlePortraits.map(({ src, left, top, selected }) => (
-                <img
-                    key={src}
-                    src={src}
-                    alt={selected ? "Scotty" : ""}
-                    className={`absolute aspect-square rounded-full object-contain${selected ? " peer border-[max(2px,0.85cqw)] border-white" : ""}`}
-                    style={{ left, top, width: selected ? "38.641%" : "24.416%" }}
-                />
-            ))}
-            <ChatBubble className="pointer-events-none absolute left-[0.64%] top-[30.63%] z-10 hidden w-[51.9%] peer-hover:block">
-                CS180 + CS175<br />together :)
-            </ChatBubble>
+            {spots.map((person, i) => {
+                const spot = circleSpots[i];
+                if (!person) return null; // fewer than 6 matches: leave the spot empty
+                return (
+                    <button
+                        key={person.id}
+                        type="button"
+                        tabIndex={duplicate ? -1 : 0}
+                        onClick={() => onSelect(person.id)}
+                        aria-label={`View ${person.name}'s schedule`}
+                        className={`absolute aspect-square cursor-pointer overflow-hidden rounded-full${spot.big ? " peer border-[max(2px,0.85cqw)] border-white" : ""}`}
+                        style={{ left: spot.left, top: spot.top, width: spot.big ? "38.641%" : "24.416%" }}
+                    >
+                        <img
+                            src={person.avatarUrl ?? spot.placeholder}
+                            alt={duplicate ? "" : person.name}
+                            className="size-full object-cover"
+                        />
+                    </button>
+                );
+            })}
+            {selected && (
+                <ChatBubble className="pointer-events-none absolute left-[0.64%] top-[30.63%] z-10 hidden w-[51.9%] peer-hover:block">
+                    {bubbleText(selected)}
+                </ChatBubble>
+            )}
         </div>
     );
 }
-
-export default function DiscoveryCircle() {
+export default function DiscoveryCircle({ people, selectedId, onSelect }: CircleProps) {
     const scrollRef = useRef<HTMLDivElement>(null);
     const thumbRef = useRef<HTMLDivElement>(null);
     const scrollBy = useRef<((delta: number, immediate?: boolean) => void) | null>(null);
@@ -152,9 +206,9 @@ export default function DiscoveryCircle() {
                             tabIndex={0}
                             className="absolute top-0 right-4 bottom-[10%] left-0 overflow-y-auto overscroll-y-contain [overflow-anchor:none] [scrollbar-width:none] [&>*+*]:-mt-[12cqw]"
                         >
-                            <CirclePattern duplicate />
-                            <CirclePattern />
-                            <CirclePattern duplicate />
+                                                      <CirclePattern duplicate people={people} selectedId={selectedId} onSelect={onSelect} />
+                            <CirclePattern people={people} selectedId={selectedId} onSelect={onSelect} />
+                            <CirclePattern duplicate people={people} selectedId={selectedId} onSelect={onSelect} />
                         </div>
                         <div aria-hidden="true" className="pointer-events-none absolute right-4 bottom-[10%] left-0 h-[clamp(18px,12%,64px)] bg-linear-to-b from-transparent to-[#121212]" />
                         <div aria-hidden="true" className="pointer-events-none absolute top-0 right-1 bottom-[10%] w-4">
