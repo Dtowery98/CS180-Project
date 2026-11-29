@@ -36,7 +36,7 @@ export function ProfileVisibilityForm() {
         try {
             // Retain the choice locally until a profile settings API is available.
             localStorage.setItem("rspace:profile-visibility", visibility);
-            router.push("/");
+                    router.push("/discovery");
         } catch {
             setError("Your preference could not be saved. Please try again.");
             setIsSaving(false);

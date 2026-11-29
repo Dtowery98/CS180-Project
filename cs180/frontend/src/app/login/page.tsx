@@ -25,7 +25,7 @@ const Login = () => {
             if (result.error) {
                 setError(result.error ?? "Something went wrong. Please try again.")
             } else {
-                router.push("/dashboard")
+                router.push("/discovery")
             }
         } catch {
             setError("Something went wrong. Please try again.");
