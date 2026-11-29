@@ -1,21 +1,120 @@
-"use client";
+﻿"use client";
 
-export default function AddConnection(){
-    return(
-        <div className="flex items-center justify-center"> 
-            <div className=" w-[500px] h-[560px] [background:#111] rounded-[48px]">
-                <h1 className="flex w-[500px] h-[57px] flex-col justify-center text-neutral-50 text-5xl not-italic font-semibold">
-                    Connections
-                </h1>
-                <div className="inline-flex justify-center items-center border [background:#1D1D1E] pl-[17px] pr-[15px] pt-[17px] pb-[15px] rounded-[28.5px] border-solid border-[#3B3B3D]">
-                    <div className="w-[23px] h-[23px]">
-                        {/* Icon here  */}
-                    </div>
-                </div>
+import Image from "next/image";
+import Button from "@/components/ui/button";
+
+const artwork = "/connections";
+
+const fields = [
+  { id: "discord", label: "Discord", placeholder: "Add discord code", type: "text" },
+  { id: "instagram", label: "Instagram", placeholder: "Add @username", type: "text" },
+  { id: "phone", label: "Phone number", placeholder: "Add phone number", type: "tel" },
+  { id: "snapchat", label: "Snapchat", placeholder: "Add @username", type: "text" },
+];
+
+export default function AddConnection() {
+  return (
+    <div className="flex w-full overflow-x-auto">
+      <section
+        aria-label="Connections"
+        className="relative mx-auto h-[974px] w-[876px] shrink-0 overflow-hidden rounded-[48px] bg-[#111] font-sans"
+        style={{ zoom: "min(1, (100dvw - 32px) / 876px, (100dvh - 48px) / 974px)" }}
+      >
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+          <div className="absolute left-[311px] top-[-104px] h-[240.74px] w-[311px]">
+            <Image src={artwork + "/discord-edge.svg"} alt="" fill unoptimized />
+          </div>
+          <div className="absolute left-[-129px] top-[758px] h-[247.15px] w-[257px]">
+            <Image src={artwork + "/snapchat-edge.svg"} alt="" fill unoptimized />
+          </div>
+          <div className="absolute left-[-135px] top-[145px] h-[215px] w-[286px]">
+            <div className="absolute inset-0 opacity-30">
+              <Image src={artwork + "/instagram.png"} alt="" fill unoptimized className="object-cover" />
+              <Image src={artwork + "/instagram.png"} alt="" fill unoptimized className="object-cover" />
             </div>
-            <div className="flex w-[520px] items-center gap-3 border [background:#121212] pl-[22px] pr-[18px] py-3.5 rounded-xl border-solid border-[#2A2A2A]">
-                
+            <div
+              className="absolute inset-0"
+              style={{
+                backgroundImage:
+                  "linear-gradient(90deg, transparent 0% 47%, rgba(17, 17, 17, 0.55) 72%, #111 90% 100%)",
+              }}
+            />
+          </div>
+          <div className="absolute left-[732px] top-[559px] size-[273px] overflow-hidden">
+            <div className="absolute left-[29.04px] top-0 h-[273px] w-[244.51px]">
+              <Image src={artwork + "/phone-edge.svg"} alt="" fill unoptimized />
             </div>
+          </div>
         </div>
-    )
+
+        <header className="absolute inset-x-0 top-[37px] h-[57px]">
+          <div className="absolute left-[238px] top-[9px] h-[38.615px] w-[35.019px]">
+            <Image src={artwork + "/brand.svg"} alt="" fill unoptimized />
+          </div>
+          <h1 className="absolute left-[283px] text-[48px] leading-[57px] font-semibold text-[#fafafa]">
+            Connections
+          </h1>
+          <button
+            type="button"
+            aria-label="Close connections"
+            className="absolute left-[766px] top-[6px] grid size-[55px] cursor-pointer place-items-center rounded-full border border-[#3b3b3d] bg-[#1d1d1e]"
+          >
+            <Image src={artwork + "/close.svg"} alt="" width={23} height={23} unoptimized />
+          </button>
+        </header>
+
+        <div
+          role="region"
+          aria-label="Connection fields"
+          tabIndex={0}
+          className="panel-scrollbar absolute left-0 right-[24px] top-[164px] max-h-[502px] overflow-x-hidden overflow-y-auto overscroll-y-contain"
+        >
+          <div className="relative flex flex-col gap-[44px] pt-[10px] pb-[12px]">
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+              <div className="absolute left-[125.29px] top-[67px] h-[46px] w-[59.42px]">
+                <Image src={artwork + "/discord.svg"} alt="" fill unoptimized />
+              </div>
+              <div className="absolute left-[111px] top-[194.5px] h-[67px] w-[88px]">
+                <Image src={artwork + "/instagram.png"} alt="" fill unoptimized className="object-cover" />
+                <Image src={artwork + "/instagram.png"} alt="" fill unoptimized className="object-cover" />
+              </div>
+              <div className="absolute left-[136.5px] top-[342.5px] h-[47px] w-[42.1px]">
+                <Image src={artwork + "/phone.svg"} alt="" fill unoptimized />
+              </div>
+              <div className="absolute left-[129.56px] top-[479.52px] h-[48.99px] w-[50.9px]">
+                <Image src={artwork + "/snapchat.svg"} alt="" fill unoptimized />
+              </div>
+            </div>
+
+            {fields.map(({ id, label, placeholder, type }) => (
+              <label
+                key={id}
+                className="relative ml-[204px] flex w-[520px] flex-col text-[20px] leading-[28px] font-medium text-[#9ca3af]"
+              >
+                <span>{label}</span>
+                {id === "discord" && (
+                  <span id="connection-discord-help" className="absolute left-0 top-[25px] text-[13px] leading-[18px]">
+                    *Creating a link (only works on mobile)
+                  </span>
+                )}
+                <input
+                  type={type}
+                  aria-label={label}
+                  aria-describedby={id === "discord" ? "connection-discord-help" : undefined}
+                  placeholder={placeholder}
+                  className="h-[56px] w-full rounded-[12px] border border-[#2a2a2a] bg-[#121212] pl-[21px] pr-[18px] text-[#fafafa] placeholder:text-[#9ca3af]"
+                  style={{ marginTop: id === "discord" ? 24 : 10 }}
+                />
+              </label>
+            ))}
+          </div>
+        </div>
+
+        <Button
+          text="Save"
+          className="absolute left-[130px] top-[819px] grid h-[108px] w-[618px] place-items-center rounded-[54px] border border-[#d4d4d4] bg-[#f5f5f5] text-[36px] leading-normal font-medium text-[#121212]"
+        />
+      </section>
+    </div>
+  );
 }
