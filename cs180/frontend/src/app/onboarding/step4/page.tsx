@@ -1,4 +1,4 @@
-import OnboardingNavbar from "@/components/onboardingNav/onboardingNav";
+﻿import OnboardingNavbar from "@/components/onboardingNav/onboardingNav";
 import { ProfileVisibilityForm } from "@/components/profile-visibility/profile-visibility-form";
 
 export default function ProfileSwitch() {
