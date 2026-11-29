@@ -8,10 +8,14 @@ import type {
     StudentSection,
     Club,
     SectionResult,
-    ClubOption
+    ClubOption,
+    Contacts
 } from "../types";
 
 export class FakeDatabase implements IDatabase {
+        private contacts = new Map<string, Contacts>();
+
+    
     private profiles: Profile[] = [
         {
             id: "user-1",
@@ -476,5 +480,16 @@ export class FakeDatabase implements IDatabase {
             this.studentClubs.push({ student_id: userId, club_id: clubId });
         }
     }
+
+    //contacts 
+
+        async getContacts(userId: string): Promise<Contacts | null> {
+        return this.contacts.get(userId) ?? null;
+    }
+
+    async saveContacts(userId: string, contacts: Contacts): Promise<void> {
+        this.contacts.set(userId, { ...contacts });
+    }
+    
 }
      

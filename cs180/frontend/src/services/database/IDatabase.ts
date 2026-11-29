@@ -6,6 +6,7 @@ import type {
     StudentSection,
     Club,
     SectionResult,
+    Contacts,
     ClubOption
 } from "../types";
 
@@ -25,6 +26,10 @@ export interface IDatabase {
         termCode: string,
         crn: string
     ): Promise<void>;
+
+        // Contact info
+    getContacts(userId: string): Promise<Contacts | null>;
+    saveContacts(userId: string, contacts: Contacts): Promise<void>;
 
     removeSection(
         userId: string,

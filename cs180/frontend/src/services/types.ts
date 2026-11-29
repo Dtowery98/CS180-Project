@@ -16,6 +16,13 @@ export type ClubOption = {
     name: string;
 };
 
+export type Contacts = {
+    instagram: string | null;
+    discord: string | null;
+    phone: string | null;
+    snapchat: string | null;
+}; 
+
 export type AuthResult = {
     user: User | null;
     error: string | null;

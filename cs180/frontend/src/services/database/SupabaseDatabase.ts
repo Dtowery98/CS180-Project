@@ -5,7 +5,8 @@ import type {
     Profile,
     Club,
     SectionResult,
-    ClubOption
+    ClubOption,
+    Contacts
 } from "../types";
 
 export class SupabaseDatabase implements IDatabase {
@@ -21,6 +22,25 @@ export class SupabaseDatabase implements IDatabase {
         if (error) throw error;
 
         return data as Profile | null;
+    }
+
+        async getContacts(userId: string): Promise<Contacts | null> {
+        const supabase = await createClient();
+        const { data, error } = await supabase
+            .from("profile_contacts")
+            .select("instagram, discord, phone, snapchat")
+            .eq("id", userId)
+            .maybeSingle();
+        if (error) throw error;
+        return data;
+    }
+
+    async saveContacts(userId: string, contacts: Contacts): Promise<void> {
+        const supabase = await createClient();
+        const { error } = await supabase
+            .from("profile_contacts")
+            .upsert({ id: userId, ...contacts, updated_at: new Date().toISOString() });
+        if (error) throw error;
     }
 
     async getAllProfiles(): Promise<Profile[]> {
