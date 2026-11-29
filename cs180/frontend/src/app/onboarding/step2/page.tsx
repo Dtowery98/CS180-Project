@@ -6,7 +6,7 @@ import ClassSearch from "@/components/classSearch/classSearch";
 import { useState } from "react";
 import type { SectionResult } from "@/services/types";
 import { sectionsToEvents } from "@/utils/schedule";
-
+import Button from "@/components/ui/button";
 export default function OnboardingPage() {
      const [mySections, setMySections] = useState<SectionResult[]>([]);
   return (
@@ -21,7 +21,13 @@ export default function OnboardingPage() {
         <div className="flex justify-center mt-8 gap-4">
             <Calendar extraEvents={sectionsToEvents(mySections)} />
         </div>
-
+            <div className="flex justify-center mt-8">
+        <Button
+          text="Continue"
+          href="/onboarding/step3"
+          className="h-[60px] w-[30vw] min-w-[240px] rounded-full bg-[#F5F7FA] text-xl text-[#050505]"
+        />
+      </div>
     </main>
   );
 }
