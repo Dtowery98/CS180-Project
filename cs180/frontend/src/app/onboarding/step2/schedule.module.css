@@ -272,7 +272,8 @@
   display: grid;
   height: 32px;
   place-items: center;
-  background: url('/onboarding/schedule/stepper-surface.svg') no-repeat center;
+  border-radius: 50%;
+  background: #2c2c2c;
   cursor: pointer;
 }
 .cardSpots button:disabled { cursor: default; }

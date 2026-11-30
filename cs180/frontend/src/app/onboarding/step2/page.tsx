@@ -94,7 +94,7 @@ export default function OnboardingPage() {
               saved={sections}
               busy={busy}
               onAdd={updateSections}
-              onRemove={async (section) => { await updateSections([section], true); }}
+              onRemove={async (sections) => { await updateSections(sections, true); }}
             />
             {error && <p className={styles.error} role="alert">{error}</p>}
           </div>
