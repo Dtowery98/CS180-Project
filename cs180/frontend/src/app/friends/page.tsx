@@ -1,5 +1,5 @@
 "use client";
-
+import LogoutButton from "@/components/logoutButton";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import FollowList from "@/components/friendList/friendList";
@@ -77,6 +77,7 @@ export default function FriendsPage() {
 
     return (
         <main className="min-h-dvh bg-background p-4 sm:p-6">
+            <LogoutButton className="fixed left-6 top-6 z-40" />
             <FollowList
                 title={me ? `@${me.full_name}'s circle` : "Your circle"}
                 tabs={[

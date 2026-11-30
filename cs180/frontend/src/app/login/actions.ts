@@ -7,6 +7,8 @@ import { loginService } from "@/services/auth/authService";
 
 import type { AuthResult } from "@/services/types";
 
+import { redirect } from "next/navigation";
+
 export async function login(
     email: string,
     password: string
@@ -23,4 +25,10 @@ export async function login(
     revalidatePath("/", "layout");
 
     return result;
+}
+// ends the session (clears the auth cookies) and sends the user back to the login page
+export async function logout() {
+    await createAuthProvider().logout();
+    revalidatePath("/", "layout");
+    redirect("/login");
 }
