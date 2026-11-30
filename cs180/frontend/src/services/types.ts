@@ -107,6 +107,7 @@ export type SectionResult = {
     section: string;
     class_type: string | null;
     instructors: string | null;
+    link_identifier?: string | null;
     courses: {
         title: string;
     } | null;

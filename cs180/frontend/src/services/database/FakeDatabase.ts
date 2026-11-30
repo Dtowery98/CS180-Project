@@ -365,6 +365,7 @@ export class FakeDatabase implements IDatabase {
             section: section.section,
             class_type: section.class_type,
             instructors: section.instructors,
+            link_identifier: section.link_identifier,
             courses: course ? { title: course.title } : null,
             meetings: sectionMeetings
         };
@@ -377,7 +378,7 @@ export class FakeDatabase implements IDatabase {
             .filter(section =>
                 section.course_code.toLowerCase().includes(normalizedQuery)
             )
-            .slice(0, 10)
+            .slice(0, 100)
             .map(section => this.buildSectionResult(section));
     }
 

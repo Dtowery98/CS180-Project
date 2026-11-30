@@ -1,5 +1,6 @@
 "use client";
 import Button from "@/components/ui/button";
+import { highlightMatch, matchesSearch, normalizeSearch } from "@/utils/search-highlight";
 type ClubCircleProps = {
     clubs: string[];          // NEW: the clubs to show (up to 6)
     totalMatches?: number;    // NEW: how many clubs match in total (for the "found N results" text)
@@ -10,28 +11,8 @@ type ClubCircleProps = {
 
 function ClubCircle({ clubs, totalMatches, searchQuery = "", selectedClubs, onToggleClub }: ClubCircleProps){ 
    
-     const query = searchQuery.trim().toLowerCase();
-     const matchingClubs = clubs.filter((club) => club.toLowerCase().includes(query));
-
-    function highlightMatch(club: string) {
-        if (!query) return club;
-        const parts = [];
-        let start = 0;
-        let match = club.toLowerCase().indexOf(query);
-
-        while (match !== -1) {
-            parts.push(club.slice(start, match));
-            parts.push(
-                <mark key={match} className={`${selectedClubs.includes(club) ? "bg-[#3399FF]" : "bg-[#73BBFF]"} text-black`}>
-                    {club.slice(match, match + query.length)}
-                </mark>
-            );
-            start = match + query.length;
-            match = club.toLowerCase().indexOf(query, start);
-        }
-        parts.push(club.slice(start));
-        return <span>{parts}</span>;
-    }
+     const query = normalizeSearch(searchQuery);
+     const matchingClubs = clubs.filter((club) => matchesSearch(club, query));
 
     return(
         <>
@@ -50,7 +31,7 @@ function ClubCircle({ clubs, totalMatches, searchQuery = "", selectedClubs, onTo
                         }}
                     >
                         <Button
-                            text={highlightMatch(club)}
+                            text={highlightMatch(club, query, selectedClubs.includes(club))}
                             onClick={() => onToggleClub(club)}
                             className={`w-full h-full rounded-full ${selectedClubs.includes(club) ? "bg-[#73BBFF]" : "bg-gray-50"} text-black text-[clamp(0.625rem,4.2cqw,1.25rem)] leading-tight px-[10%] flex items-center justify-center`}
                         />

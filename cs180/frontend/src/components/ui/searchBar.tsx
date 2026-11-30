@@ -36,7 +36,7 @@ export default function SearchBar({
         {/* Magnifying glass, inside the left edge of the input */}
         <div className="pointer-events-none absolute inset-y-0 start-0 flex items-center ps-3">
           <svg
-            className="h-4 w-4 text-[#D4D4D4]/60"
+            className="h-4 w-4 text-white"
             aria-hidden="true"
             xmlns="http://www.w3.org/2000/svg"
             fill="none"
@@ -61,7 +61,7 @@ export default function SearchBar({
           }}
           placeholder={placeholder}
           autoComplete="off"
-          className="block w-full rounded-full border border-[#D4D4D4]/20 bg-[#111] p-3 ps-10 pe-4 text-sm text-[#F5F7FA] placeholder:text-[#D4D4D4]/50 shadow-xs outline-none focus:border-[#D4D4D4]/60 focus:ring-2 focus:ring-[#D4D4D4]/20"
+          className="block w-full rounded-full border border-field-border bg-field p-3 ps-10 pe-4 text-sm text-white placeholder:text-white placeholder:opacity-100 shadow-xs outline-none focus:border-[var(--dropdown-border)] focus:ring-2 focus:ring-label/20"
         />
       </div>
     </form>

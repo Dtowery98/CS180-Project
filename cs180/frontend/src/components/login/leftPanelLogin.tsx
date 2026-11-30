@@ -1,20 +1,11 @@
+import Logo from "@/components/logo";
 import { PublicProfileIllustration } from "@/components/profile-illustration/public-profile-illustration";
 
 const LeftPanelLogin = () => {
   return (
-    <div className="relative flex min-h-screen w-full flex-col bg-black px-5 py-5 text-white md:px-8">
+    <div className="relative flex min-h-screen w-full flex-col bg-background px-5 py-5 text-foreground md:px-8">
 
-      {/* Logo */}
-      <div className="flex flex-col items-start">
-        <img
-          src="/rSpaceLogo.svg"
-          alt="R'Space logo"
-          className="h-auto w-24 object-contain"
-        />
-        <h1 className="text-[#A3A3A3]">
-          Made by BARD
-        </h1>
-      </div>
+      <Logo />
 
       {/* Heading and people */}
       <div className="mx-auto mt-2 flex w-full max-w-md flex-col items-center">
