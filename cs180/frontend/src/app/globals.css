@@ -110,6 +110,7 @@ body:has([data-login-page]) {
   --background: #181818;
   --foreground: #f9fafb;
   --label: #b8b8b8;
+  --logo-color: #E1D8C8;
   --field: #222222;
   --field-border: #282828;
   --dropdown: #242424;

@@ -22,17 +22,9 @@
 }
 
 .brand {
-  position: relative;
   flex: 0 0 76px;
   height: 51px;
 }
-
-.brand img {
-  position: absolute;
-  max-width: none;
-}
-
-.brand img + img { left: 45px; top: 17px; }
 
 .header h1 {
   flex: 0 0 324px;

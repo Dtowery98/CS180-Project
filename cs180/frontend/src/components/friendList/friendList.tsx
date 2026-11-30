@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { type PointerEvent, useEffect, useRef, useState } from "react";
 import Lenis from "lenis";
+import Logo from "@/components/logo";
 import { matchesSearch, normalizeSearch } from "@/utils/search-highlight";
 import type { FollowCardProps } from "./FollowCard";
 import FollowGrid from "./FollowGrid";
@@ -73,9 +74,11 @@ export default function FollowList({ cards }: { cards: readonly FollowCardProps[
         className="relative mx-auto flex h-[974px] w-[876px] shrink-0 flex-col overflow-hidden rounded-[48px] bg-background pt-[39px] font-sans text-[#fafafa] [--follow-list-fade:84px]"
         style={{ zoom: "min(1, (100dvw - 32px) / 876px, (100dvh - 48px) / 974px)" }}
       >
-        <div aria-hidden="true" className="pointer-events-none absolute -top-[91px] -left-[74px] h-[344px] w-[312px] rotate-180 [mask-image:url('/follow-list/brand-mask.svg')] [mask-size:100%_100%]">
-          <Image src="/follow-list/brand-fade.svg" alt="" fill unoptimized />
-        </div>
+        <Logo
+          variant="watermark"
+          className="pointer-events-none absolute -top-[91px] -left-[74px] h-[344px] w-[312px] rotate-180"
+          decorative
+        />
 
         <header className="relative shrink-0 text-center">
           <h1 id="follow-list-title" className="grid h-[57px] -translate-x-[13px] place-items-center text-[48px] leading-none font-semibold">@joe circle</h1>
