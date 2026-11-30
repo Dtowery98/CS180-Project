@@ -15,7 +15,9 @@ export default function FollowList({ cards }: { cards: readonly FollowCardProps[
   const topFadeRef = useRef<HTMLDivElement>(null);
   const dragY = useRef(0);
   const query = normalizeSearch(search);
-  const matches = cards.filter(({ name }) => matchesSearch(name, query));
+  const matches = cards.filter(({ name, courses }) =>
+    matchesSearch(name, query) || courses.some((course) => matchesSearch(course, query)),
+  );
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -88,7 +90,7 @@ export default function FollowList({ cards }: { cards: readonly FollowCardProps[
 
         <label className="relative mt-7 ml-[52px] flex h-[59px] w-[778px] shrink-0 items-center gap-[13px] rounded-[17px] border border-[#38383b] bg-[#1c1c1d] px-[18px] focus-within:border-[#73BBFF]">
           <Image src="/follow-list/search.svg" alt="" width={22} height={22} unoptimized />
-          <input type="search" aria-label="Search friends or following" placeholder="Search" value={search} onChange={(event) => setSearch(event.target.value)} className="h-full min-w-0 flex-1 outline-none placeholder:text-[#a8adb5]" />
+          <input type="search" aria-label="Search by name or class" placeholder="Search" value={search} onChange={(event) => setSearch(event.target.value)} className="h-full min-w-0 flex-1 outline-none placeholder:text-[#a8adb5]" />
         </label>
 
         <div
