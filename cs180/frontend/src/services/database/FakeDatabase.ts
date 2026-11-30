@@ -9,13 +9,16 @@ import type {
     Club,
     SectionResult,
     ClubOption,
-    Contacts
+    Contacts,
+    FriendRequest,
+    Friend,
+    FriendStatus
 } from "../types";
 
 export class FakeDatabase implements IDatabase {
         private contacts = new Map<string, Contacts>();
 
-    
+        private friendRequests: { sender_id: string; receiver_id: string; status: "pending" | "accepted"; created_at: string }[] = [];
     private profiles: Profile[] = [
         {
             id: "user-1",
@@ -490,6 +493,70 @@ export class FakeDatabase implements IDatabase {
     async saveContacts(userId: string, contacts: Contacts): Promise<void> {
         this.contacts.set(userId, { ...contacts });
     }
-    
+
+// friend requests 
+        private findPair(a: string, b: string) {
+        return this.friendRequests.find(
+            (r) => (r.sender_id === a && r.receiver_id === b) || (r.sender_id === b && r.receiver_id === a)
+        );
+    }
+
+    async sendFriendRequest(senderId: string, receiverId: string): Promise<void> {
+        if (senderId === receiverId) throw new Error("You can't friend yourself");
+        const existing = this.findPair(senderId, receiverId);
+        if (!existing) {
+            this.friendRequests.push({ sender_id: senderId, receiver_id: receiverId, status: "pending", created_at: new Date().toISOString() });
+        } else if (existing.sender_id === receiverId && existing.status === "pending") {
+            existing.status = "accepted"; // they asked you first: adding back accepts
+        }
+    }
+
+    async acceptFriendRequest(receiverId: string, senderId: string): Promise<void> {
+        const request = this.friendRequests.find((r) => r.sender_id === senderId && r.receiver_id === receiverId);
+        if (request) request.status = "accepted";
+    }
+
+    async removeFriendship(userId: string, otherId: string): Promise<void> {
+        const pair = this.findPair(userId, otherId);
+        this.friendRequests = this.friendRequests.filter((r) => r !== pair);
+    }
+
+    async getFriendStatus(userId: string, otherId: string): Promise<FriendStatus> {
+        const r = this.findPair(userId, otherId);
+        if (!r) return "none";
+        if (r.status === "accepted") return "friends";
+        return r.sender_id === userId ? "requested" : "incoming";
+    }
+
+    async getIncomingRequests(userId: string): Promise<FriendRequest[]> {
+        return this.friendRequests
+            .filter((r) => r.receiver_id === userId && r.status === "pending")
+            .map((r) => {
+                const sender = this.profiles.find((p) => p.id === r.sender_id);
+                return {
+                    sender_id: r.sender_id,
+                    full_name: sender?.full_name ?? "Unknown",
+                    avatar_url: sender?.avatar_url ?? null,
+                    created_at: r.created_at,
+                };
+            });
+    }
+
+    async getFriends(userId: string): Promise<Friend[]> {
+        return this.friendRequests
+            .filter((r) => r.status === "accepted" && (r.sender_id === userId || r.receiver_id === userId))
+            .map((r) => (r.sender_id === userId ? r.receiver_id : r.sender_id))
+            .map((id) => {
+                const profile = this.profiles.find((p) => p.id === id);
+                return {
+                    id,
+                    full_name: profile?.full_name ?? "Unknown",
+                    avatar_url: profile?.avatar_url ?? null,
+                    contacts: this.contacts.get(id) ?? null,
+                };
+            });
+    }
 }
+
+
      

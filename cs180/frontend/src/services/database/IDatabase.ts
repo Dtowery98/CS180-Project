@@ -7,8 +7,13 @@ import type {
     Club,
     SectionResult,
     Contacts,
-    ClubOption
+    ClubOption,
+    FriendStatus,
+    FriendRequest,
+    Friend
 } from "../types";
+
+
 
 export interface IDatabase {
     // Profiles
@@ -17,6 +22,16 @@ export interface IDatabase {
     createProfile(profile: Profile): Promise<Profile>;
     setAvatar(userId: string, image: Buffer): Promise<string>;
 
+
+    //friends 
+
+  
+    sendFriendRequest(senderId: string, receiverId: string): Promise<void>;
+    acceptFriendRequest(receiverId: string, senderId: string): Promise<void>;
+    removeFriendship(userId: string, otherId: string): Promise<void>;
+    getFriendStatus(userId: string, otherId: string): Promise<FriendStatus>;
+    getIncomingRequests(userId: string): Promise<FriendRequest[]>;
+    getFriends(userId: string): Promise<Friend[]>;
     // Courses and sections
     searchSections(query: string): Promise<SectionResult[]>;
 
