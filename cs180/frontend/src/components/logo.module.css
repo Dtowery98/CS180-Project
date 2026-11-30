@@ -1,0 +1,7 @@
+.mark {
+  display: block;
+  width: 100%;
+  height: auto;
+  color: var(--logo-color, #E1D8C8);
+  fill: currentColor;
+}

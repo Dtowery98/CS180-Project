@@ -22,12 +22,6 @@
     text-align: left;
 }
 
-.verification-logo {
-    display: block;
-    width: 100%;
-    height: auto;
-}
-
 .verification-title {
     font-size: clamp(28px, 6vw, 42px);
     font-weight: 400;

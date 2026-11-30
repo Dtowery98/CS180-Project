@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import Image from "next/image";
+import Logo from "@/components/logo";
 import Button from "@/components/ui/button";
 import Calendar from "@/components/ui/calendar";
 import type { SectionResult } from "@/services/types";
@@ -66,10 +67,7 @@ export default function OnboardingPage() {
     <main className={styles.page}>
       <header className={styles.header}>
         <div className={styles.headerTitleRow}>
-          <div className={styles.brand} aria-label="R’Space" role="img">
-            <Image src={`${assets}/brand-mark.svg`} alt="" width={50} height={49} />
-            <Image src={`${assets}/brand-symbol.svg`} alt="" width={30} height={33} />
-          </div>
+          <Logo variant="schedule" className={styles.brand} />
           <h1>Add your schedule</h1>
           <ol className={styles.progress} aria-label="Step 2 of 5">
             {[1, 2, 3, 4, 5].map((step) => (

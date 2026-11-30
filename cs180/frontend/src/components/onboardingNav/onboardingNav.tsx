@@ -1,4 +1,4 @@
-// src/components/onboarding/onboardingNavbar.tsx
+import Logo from "@/components/logo";
 
 type OnboardingNavbarProps = {
   currentStep: number; // which step the user is on, starting at 1
@@ -13,11 +13,7 @@ export default function OnboardingNavbar({
     // The whole navbar: a row (flex) with 3 parts: logo | bars | spacer
     <header className="flex w-full shrink-0 items-start pb-3">
         
-      {/*LOGO */}
-      <div className="w-20 shrink-0 sm:w-[112px]">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/rspace-logo.svg" alt="R'Space" width={140} height={94} className="h-auto w-full" />
-      </div>
+      <Logo variant="compact" className="w-20 shrink-0 sm:w-[112px]" />
 
       {/* MIDDLE: fills leftover space and centers the bars */}
       <div className="flex min-w-0 flex-1 justify-center px-3 pt-2 sm:px-6">

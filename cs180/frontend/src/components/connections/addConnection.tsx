@@ -1,6 +1,7 @@
 ﻿"use client";
 
 import Image from "next/image";
+import Logo from "@/components/logo";
 import Button from "@/components/ui/button";
 
 const artwork = "/connections";
@@ -48,9 +49,11 @@ export default function AddConnection() {
         </div>
 
         <header className="absolute inset-x-0 top-[37px] h-[57px]">
-          <div className="absolute left-[238px] top-[9px] h-[38.615px] w-[35.019px]">
-            <Image src={artwork + "/brand.svg"} alt="" fill unoptimized />
-          </div>
+          <Logo
+            variant="symbol"
+            className="absolute left-[238px] top-[9px] h-[38.615px] w-[35.019px]"
+            decorative
+          />
           <h1 className="absolute left-[283px] text-[48px] leading-[57px] font-semibold text-[#fafafa]">
             Connections
           </h1>

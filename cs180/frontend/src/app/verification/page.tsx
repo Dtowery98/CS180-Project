@@ -1,8 +1,8 @@
 "use client";
 
-import Image from "next/image";
 import { useRouter } from "next/navigation";
 import CodeSlots from "@/components/base/input/CodeSlots";
+import Logo from "@/components/logo";
 import Button from "@/components/ui/button";
 import "./verification.css";
 
@@ -12,14 +12,7 @@ export default function Verification() {
     return (
         <main className="verification-page">
             <header className="verification-brand">
-                <Image
-                    src="/rSpaceLogo.svg"
-                    alt="R’Space logo"
-                    width={215}
-                    height={183}
-                    className="verification-logo"
-                />
-                <p>Made by BARD</p>
+                <Logo className="w-full" captionClassName="text-inherit" />
             </header>
 
             <h1 className="verification-title">Enter the confirmation code</h1>
