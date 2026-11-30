@@ -1,15 +1,14 @@
-
-//initialize supabase client from server cookies
-// import { createServerClient } from "@supabase/ssr";
+// Runs before every page: refreshes the Supabase session cookie so logged-in users stay logged in
+import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 export async function proxy(request: NextRequest) {
   // start with a "let the request continue" response
-  const response = NextResponse.next({ request });
+  let response = NextResponse.next({ request });
 
-  //creates a supabase client and passes into cookies from the request. If session is expired rebuilds the session and response is wupdated with new cookies.
-  // Temporarily disabled so local pages can run without Supabase.
-  /*
+  // Brandon's fake backend has no Supabase session to refresh
+  if (process.env.USE_FAKE_BACKEND === "true") return response;
+
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
@@ -23,23 +22,20 @@ export async function proxy(request: NextRequest) {
           cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
           response = NextResponse.next({ request });
           // 2. Update the response, so the browser stores the fresh session
-          cookiesToSet.forEach(({ name, value, options }) =>
-            response.cookies.set(name, value, options)
-          );
+          cookiesToSet.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
         },
       },
     }
   );
 
-  // check supabase session. if it is expired new session is built
-  // dont remove this line or users could randomly get logged out
+  // Checks the session; if the access token expired, Supabase refreshes it and setAll saves the new cookies.
+  // Don't remove this line, or users get randomly logged out.
   await supabase.auth.getUser();
-  */
 
   return response;
 }
 
-// runs on every page but skip static files like images and Next.js  assets
+// Runs on every page but skips static files like images and Next.js assets
 export const config = {
   matcher: [
     "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
