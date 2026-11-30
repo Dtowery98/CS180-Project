@@ -11,7 +11,7 @@ function toHours(time: string): number {
 }
 
 // 1 calendar event per classs meeting per weekday
-export function sectionsToEvents(sections: SectionResult[]): CalendarEvent[] {
+export function sectionsToEvents(sections: SectionResult[], colorOffset = 0): CalendarEvent[] {
   return sections.flatMap((s, index) =>
     s.meetings.flatMap((m, i) => {
       if (!m.days || !m.start_time || !m.end_time) return []; // TBA / online: nothing to draw
@@ -24,7 +24,7 @@ export function sectionsToEvents(sections: SectionResult[]): CalendarEvent[] {
           end: toHours(m.end_time!),
           title: `${s.course_code} ${s.class_type ?? ""} ${s.section}`,
           location: m.building ? `${m.building} ${m.room ?? ""}` : undefined,
-          color: COLORS[index % COLORS.length],
+          color: COLORS[(index + colorOffset) % COLORS.length],
         }));
     })
   );
