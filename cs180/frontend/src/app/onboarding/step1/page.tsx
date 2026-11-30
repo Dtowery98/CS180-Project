@@ -31,14 +31,14 @@ export default function OnboardingPage() {
   }
 
   return (
-    <main className="flex h-dvh w-full flex-col overflow-hidden bg-[#050505] p-4 sm:px-8 sm:py-5">
+    <main className="flex h-dvh w-full flex-col overflow-hidden bg-background p-4 sm:px-8 sm:py-5">
       <div className="w-full shrink-0 sm:h-10">
         <OnboardingNavbar currentStep={1} totalSteps={5} />
       </div>
       <section className="mx-auto flex min-h-0 w-full max-w-[860px] flex-1 flex-col items-center gap-2 text-center">
         <div className="shrink-0">
-          <h1 className="text-[clamp(2rem,6dvh,4.5rem)] font-light leading-tight text-white">Say Cheese!</h1>
-          <p className="mt-1 text-base text-neutral-400 sm:text-xl">upload a photo</p>
+          <h1 className="text-[clamp(2rem,6dvh,4.5rem)] font-light leading-tight text-foreground">Say Cheese!</h1>
+          <p className="mt-1 text-base text-foreground sm:text-xl">upload a photo</p>
         </div>
         <div className="flex min-h-0 w-full flex-1 items-center justify-center">
           <PictureUpload onPhotoChange={setPhoto} />
@@ -49,9 +49,9 @@ export default function OnboardingPage() {
             text={saving ? "Saving..." : "Continue"}
             onClick={handleContinue}
             disabled={saving}
-            className="h-[clamp(44px,7dvh,60px)] w-full rounded-full bg-[#F5F7FA] text-base text-[#050505] sm:text-xl"
+            className="h-[clamp(44px,7dvh,60px)] w-full rounded-full bg-control-light text-base text-control-ink sm:text-xl"
           />
-          <Button text="Skip" href="/onboarding/step2" className="h-[clamp(44px,7dvh,60px)] w-full rounded-full bg-[#121212] text-base text-[#F5F7FA] sm:text-xl" />
+          <Button text="Skip" href="/onboarding/step2" className="h-[clamp(44px,7dvh,60px)] w-full rounded-full border border-control-border bg-control-dark text-base text-foreground sm:text-xl" />
         </div>
       </section>
     </main>

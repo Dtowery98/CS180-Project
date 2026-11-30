@@ -4,16 +4,14 @@
 @import "../styles/untitledui.css";
 @custom-variant dark (&:is(.dark *));
 
-html,
-body {
-  background-color: #000;
+html {
+  background-color: var(--background);
 }
 
 html:has([data-login-page]),
 body:has([data-login-page]) {
   overflow: hidden;
   overscroll-behavior: none;
-  background-color: #000;
 }
 
 .panel-scrollbar {
@@ -51,6 +49,22 @@ body:has([data-login-page]) {
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-label: var(--label);
+  --color-field: var(--field);
+  --color-field-border: var(--field-border);
+  --color-control-dark: var(--control-dark);
+  --color-control-border: var(--control-border);
+  --color-control-light: var(--control-light);
+  --color-control-ink: var(--control-ink);
+  --color-calendar-surface: var(--calendar-surface);
+  --color-circle-surface: var(--circle-surface);
+  --color-schedule-blue: #6f99cf;
+  --color-schedule-tomato: #eb5e3a;
+  --color-schedule-rust: #972d17;
+  --color-schedule-green: #67945e;
+  --color-schedule-navy: #335287;
+  --color-schedule-ink: #2a1b0d;
+  --color-schedule-cream: #fff4da;
   --font-sans: var(--font-plus-jakarta-sans);
   --font-heading: var(--font-plus-jakarta-sans);
   --color-sidebar-ring: var(--sidebar-ring);
@@ -92,8 +106,20 @@ body:has([data-login-page]) {
 }
 
 :root {
-  --background: #000;
-  --foreground: oklch(0.145 0 0);
+  /* R'Space Global styling kit */
+  --background: #181818;
+  --foreground: #f9fafb;
+  --label: #b8b8b8;
+  --field: #222222;
+  --field-border: #282828;
+  --dropdown: #242424;
+  --dropdown-border: #646464;
+  --control-dark: #151515;
+  --control-border: #444444;
+  --control-light: #f5f5f5;
+  --control-ink: #121212;
+  --calendar-surface: #161616;
+  --circle-surface: #2d2d2d;
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.145 0 0);
   --popover: oklch(1 0 0);
@@ -171,7 +197,7 @@ body:has([data-login-page]) {
     box-shadow: inset 0 -2px var(--color-focus-ring);
   }
   body {
-    @apply bg-background text-white;
+    @apply bg-background text-foreground;
   }
   html {
     @apply font-sans;
@@ -191,9 +217,9 @@ body:has([data-login-page]) {
 .text-shine {
   background: linear-gradient(
     110deg,
-    #555 35%,
-    #fff 50%,
-    #555 65%
+    var(--control-border) 35%,
+    var(--label) 50%,
+    var(--control-border) 65%
   );
   background-size: 250% auto;
   color: transparent;

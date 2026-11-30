@@ -1,16 +1,19 @@
 ﻿"use client";
 
 import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import Image from "next/image";
 import Button from "@/components/ui/button";
 import Calendar from "@/components/ui/calendar";
-import ClassSearch, { sectionKey } from "@/components/classSearch/classSearch";
 import type { SectionResult } from "@/services/types";
-import { sectionsToEvents } from "@/utils/schedule";
+import { sectionKey, sectionsToEvents } from "@/utils/schedule";
 import { addSection, getMySections, removeSection } from "./actions";
 import styles from "./schedule.module.css";
 
 const assets = "/onboarding/schedule";
+
+// Ant Design's portal reads the current time when its module loads.
+const ClassSearch = dynamic(() => import("@/components/classSearch/classSearch"), { ssr: false });
 
 export default function OnboardingPage() {
   const [sections, setSections] = useState<SectionResult[]>([]);

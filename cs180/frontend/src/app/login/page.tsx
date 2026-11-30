@@ -33,12 +33,12 @@ const Login = () => {
     };
 
   return (
-    <div className="flex h-screen shrink-0 w-full bg-[#050505] overflow-hidden">
+    <div className="flex h-screen shrink-0 w-full bg-background overflow-hidden">
         <div className="w-[50vw]">
             <LeftSide>
             </LeftSide>
         </div>
-        <div className="flex flex-col items-center justify-center -translate-x-4 w-1/2 bg-black">
+        <div className="flex flex-col items-center justify-center -translate-x-4 w-1/2">
             <h1 className="text-[#D4D4D4] text-center text-[20px] sm:text-[20px] md:text-[22px] lg:text-[25px] xl:text-[25px]">
                 Log in with UCR email
             </h1>
@@ -48,16 +48,16 @@ const Login = () => {
                     type="email"
                     value={email}
                     onChange={setEmail}
-                    className="mx-auto block text-[#A3A3A3] text-3xl bg-[#121212] 
-                    w-[30vw] h-[10vh] border-2 border-solid border-[#2A2A2A] rounded-xl">
+                    className="mx-auto block text-foreground placeholder:text-label text-3xl bg-field
+                    w-[30vw] h-[10vh] border-2 border-solid border-field-border rounded-xl">
                 </InputBox>
                 <InputBox 
                     placeholder="Password" 
                     type="password"
                     value={password}
                     onChange={setPassword}
-                    className="mx-auto block text-[#A3A3A3] text-3xl bg-[#121212] 
-                    w-[30vw] h-[10vh] border-2 border-solid border-[#2A2A2A] rounded-xl">
+                    className="mx-auto block text-foreground placeholder:text-label text-3xl bg-field
+                    w-[30vw] h-[10vh] border-2 border-solid border-field-border rounded-xl">
                 </InputBox>
                 {error && (
                     <p className="text-red-500 mt-2">{error}</p>
@@ -66,19 +66,19 @@ const Login = () => {
                 <Button
                     text="Log in"
                     onClick={handleLogin}
-                    className="bg-[#F5F5F5] text-[#121212] px-6 py-3 hover:bg-gray-400
+                    className="bg-control-light text-control-ink px-6 py-3 hover:bg-control-light/90
                     w-[30vw] h-[10vh] text-2xl rounded-full"
                 />
                 <Button
                     text="Forgot password?"
                     onClick={() => router.push("/")}
-                    className="text-[#A3A3A3] hover:text-gray-400 text-2xl mt-3">
+                    className="text-label hover:text-foreground text-2xl mt-3">
                 </Button>
                 <Button
                     text="Sign up"
                     onClick={() => router.push("/sign_up")}
-                    className="bg-[#121212] text-[#F5F5F5] px-6 py-3 hover:bg-gray-400
-                    border-[#838383] border-2 border-solid
+                    className="bg-control-dark text-control-light px-6 py-3 hover:bg-field
+                    border-control-border border-2 border-solid
                     w-[30vw] h-[10vh] text-2xl rounded-full mt-4">
                 </Button>
             </form>

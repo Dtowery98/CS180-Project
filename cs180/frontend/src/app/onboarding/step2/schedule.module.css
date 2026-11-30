@@ -1,6 +1,6 @@
 ﻿.page {
   min-height: 100svh;
-  background: #050505;
+  background: var(--background);
   color: #faf9ff;
   font-family: var(--font-plus-jakarta-sans), sans-serif;
 }
@@ -86,16 +86,21 @@
 .search {
   width: min(452px, 100%);
   min-width: 0;
+  min-height: 52px;
   margin: 14px 0 0 var(--wide-screen-offset);
 }
 
 .classSearch { width: 100%; font-size: 15px; }
+.classSearch:global(.ant-select-outlined):is(:hover, :focus-within) {
+  border-color: var(--dropdown-border);
+}
 .classSearch :global(.ant-select-prefix) { margin-inline-end: 12px; }
 .searchIcon { display: block; width: 20px; height: 20px; background: url('/onboarding/schedule/search.svg') no-repeat center; }
 
 .searchPopup:global(.ant-select-dropdown) {
   padding: 13px 16px;
-  border: 1px solid #474d576e;
+  border: 1px solid var(--dropdown-border);
+  background-color: var(--dropdown);
   border-radius: 24px;
   box-shadow: 0 12px 24px #0006;
 }
@@ -109,27 +114,27 @@
 .searchHint { color: #bdcfff; font-size: 13px; font-weight: 600; }
 .error { margin-top: 6px; color: #ffabaa; font-size: 13px; }
 
-.calendarScroll { overflow-x: auto; padding-inline: 12px; }
+.calendarScroll { overflow-x: auto; padding-inline: 12px; background: var(--calendar-surface); }
 .calendar { --columns: 88px repeat(5, minmax(0, 1fr)); min-width: 820px; }
 .calendarHead, .calendarBody { display: grid; grid-template-columns: var(--columns); }
 .calendarHead {
   height: 40px;
   align-items: center;
   border-bottom: 1px solid #333;
-  color: #777;
+  color: var(--label);
   font-size: 16px;
 }
 
 .calendarHead strong { color: #fff; text-align: center; font-size: 20px; font-weight: 700; }
 .calendarBody { margin-top: 4px; }
-.hourLabels { color: #888; font-size: 13.5px; text-align: right; }
+.hourLabels { color: var(--label); font-size: 13.5px; text-align: right; }
 .hourLabels div { height: 54px; padding: 2px 9px 0 0; }
 .hourLabels div:last-child { height: 23px; }
 
-.day { position: relative; align-self: start; border-left: 1px solid #2a2a2a; border-bottom: 1px solid #2a2a2a; }
+.day { position: relative; align-self: start; border-left: 1px solid var(--field-border); border-bottom: 1px solid var(--field-border); }
 .hour { display: block; width: 100%; height: 54px; cursor: pointer; }
-.hour + .hour { border-top: 1px solid #2a2a2a; }
-.hour:hover:enabled, .hour:focus-visible { background: #121212; }
+.hour + .hour { border-top: 1px solid var(--field-border); }
+.hour:hover:enabled, .hour:focus-visible { background: var(--field); }
 .hour:disabled { cursor: default; }
 
 .classBlock, .freeBlock {
@@ -143,12 +148,7 @@
   text-align: left;
 }
 
-.classBlock { background: #45a7a7; color: #12171a; }
 .classBlock strong, .freeBlock strong { display: block; padding-right: 13px; font-size: 13.5px; font-weight: 700; }
-.classBlock[data-color="bg-orange-500"] { background: #e97435; }
-.classBlock[data-color="bg-red-500"] { background: #d24141; color: white; }
-.classBlock[data-color="bg-lime-300"] { background: #d8f05c; }
-.classBlock[data-color="bg-indigo-300"] { background: #9fabf6; }
 .removeClass { position: absolute; top: 3px; right: 4px; cursor: pointer; }
 
 .freeBlock {
@@ -256,7 +256,7 @@
 .cardTimes label { white-space: nowrap; }
 .cardTimes select { appearance: none; background: transparent; color-scheme: dark; }
 .cardTimes select:invalid, .cardSpots number-flow-react { color: #b0b5bf85; }
-.cardTimes option { background: #202020; color: #f5f7fc; }
+.cardTimes option { background: var(--dropdown); color: #f5f7fc; }
 .cardSpots { display: flex; align-items: center; gap: 8px; padding: 10px 0 0 16px; white-space: nowrap; }
 .cardSpots > span:first-child { display: flex; align-items: center; gap: 4px; }
 .cardSpots[data-editing="true"] {
@@ -280,7 +280,7 @@
 .cardSpots number-flow-react { justify-self: center; }
 
 .footer { display: flex; justify-content: flex-end; padding: 14px 6.5vw 24px; }
-.continue { border-radius: 999px; background: #f5f7fa; color: #050505; padding: 8px 26px; font-weight: 700; }
+.continue { border-radius: 999px; background: var(--control-light); color: var(--control-ink); padding: 8px 26px; font-weight: 700; }
 
 @media (max-width: 950px) {
   .headerControls { flex-direction: column; gap: 14px; margin-inline-start: 0; }

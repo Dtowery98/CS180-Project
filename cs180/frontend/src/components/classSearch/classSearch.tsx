@@ -5,11 +5,10 @@ import type { TreeSelectProps } from "antd";
 import { useEffect, useState } from "react";
 import { searchSections } from "@/app/onboarding/step2/actions";
 import type { SectionResult } from "@/services/types";
+import { sectionKey } from "@/utils/schedule";
 import styles from "@/app/onboarding/step2/schedule.module.css";
 
 const { SHOW_PARENT } = TreeSelect;
-
-export const sectionKey = (section: SectionResult) => `${section.term_code}-${section.crn}`;
 
 function sectionType(section: SectionResult) {
   const type = section.class_type?.trim();
@@ -211,11 +210,10 @@ export default function ClassSearch({ saved, busy, onAdd, onRemove }: ClassSearc
       algorithm: theme.darkAlgorithm,
       token: {
         fontFamily: "var(--font-plus-jakarta-sans), sans-serif",
-        colorBgElevated: "#121212",
-        colorBgContainer: "#121212",
+        colorBgContainer: "#222222",
         colorText: "#faf9ff",
-        colorTextPlaceholder: "#e7e2f3",
-        colorBorder: "#514a62",
+        colorTextPlaceholder: "#ffffff",
+        colorBorder: "#282828",
         borderRadius: 14,
         borderRadiusLG: 24,
         controlHeight: 52,

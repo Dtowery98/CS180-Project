@@ -17,7 +17,7 @@ export default function AddConnection() {
     <div className="flex w-full overflow-x-auto">
       <section
         aria-label="Connections"
-        className="relative mx-auto h-[974px] w-[876px] shrink-0 overflow-hidden rounded-[48px] bg-[#111] font-sans"
+        className="relative mx-auto h-[974px] w-[876px] shrink-0 overflow-hidden rounded-[48px] bg-background font-sans"
         style={{ zoom: "min(1, (100dvw - 32px) / 876px, (100dvh - 48px) / 974px)" }}
       >
         <div aria-hidden="true" className="pointer-events-none absolute inset-0">
@@ -36,7 +36,7 @@ export default function AddConnection() {
               className="absolute inset-0"
               style={{
                 backgroundImage:
-                  "linear-gradient(90deg, transparent 0% 47%, rgba(17, 17, 17, 0.55) 72%, #111 90% 100%)",
+                  "linear-gradient(90deg, transparent 0% 47%, color-mix(in srgb, var(--background) 55%, transparent) 72%, var(--background) 90% 100%)",
               }}
             />
           </div>
@@ -57,7 +57,7 @@ export default function AddConnection() {
           <button
             type="button"
             aria-label="Close connections"
-            className="absolute left-[766px] top-[6px] grid size-[55px] cursor-pointer place-items-center rounded-full border border-[#3b3b3d] bg-[#1d1d1e]"
+            className="absolute left-[766px] top-[6px] grid size-[55px] cursor-pointer place-items-center rounded-full border border-control-border bg-control-dark"
           >
             <Image src={artwork + "/close.svg"} alt="" width={23} height={23} unoptimized />
           </button>
@@ -102,7 +102,7 @@ export default function AddConnection() {
                   aria-label={label}
                   aria-describedby={id === "discord" ? "connection-discord-help" : undefined}
                   placeholder={placeholder}
-                  className="h-[56px] w-full rounded-[12px] border border-[#2a2a2a] bg-[#121212] pl-[21px] pr-[18px] text-[#fafafa] placeholder:text-[#9ca3af]"
+                  className="h-[56px] w-full rounded-[12px] border border-field-border bg-field pl-[21px] pr-[18px] text-[#fafafa] placeholder:text-[#9ca3af]"
                   style={{ marginTop: id === "discord" ? 24 : 10 }}
                 />
               </label>
