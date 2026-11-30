@@ -66,7 +66,7 @@ export function ProfileVisibilityForm() {
             <button
                 type="submit"
                 disabled={isSaving || visibility === null}
-                className={`mx-auto block h-[clamp(44px,10.8dvh,80px)] w-full max-w-[462px] shrink-0 cursor-pointer rounded-[36px] border border-[#2A2A2A] px-6 text-[clamp(18px,3.8dvh,28px)] leading-snug transition-colors enabled:hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white disabled:cursor-default motion-reduce:transition-none ${visibility === null ? "bg-[#121212] text-[#F9FAFB]" : "bg-[#F5F7FA] text-[#050505]"} ${isSaving ? "opacity-70" : ""}`}
+                className={`mx-auto block h-[clamp(44px,10.8dvh,80px)] w-full max-w-[462px] shrink-0 cursor-pointer rounded-[36px] border border-control-border px-6 text-[clamp(18px,3.8dvh,28px)] leading-snug transition-colors enabled:hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white disabled:cursor-default motion-reduce:transition-none ${visibility === null ? "bg-control-dark text-foreground" : "bg-control-light text-control-ink"} ${isSaving ? "opacity-70" : ""}`}
             >
                 {isSaving ? "Confirming…" : "Confirm"}
             </button>

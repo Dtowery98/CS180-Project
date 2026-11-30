@@ -70,7 +70,7 @@ export default function FollowList({ cards }: { cards: readonly FollowCardProps[
     <div className="flex w-full overflow-x-auto">
       <section
         aria-labelledby="follow-list-title"
-        className="relative mx-auto flex h-[974px] w-[876px] shrink-0 flex-col overflow-hidden rounded-[48px] bg-[#111] pt-[39px] font-sans text-[#fafafa] [--follow-list-fade:84px]"
+        className="relative mx-auto flex h-[974px] w-[876px] shrink-0 flex-col overflow-hidden rounded-[48px] bg-background pt-[39px] font-sans text-[#fafafa] [--follow-list-fade:84px]"
         style={{ zoom: "min(1, (100dvw - 32px) / 876px, (100dvh - 48px) / 974px)" }}
       >
         <div aria-hidden="true" className="pointer-events-none absolute -top-[91px] -left-[74px] h-[344px] w-[312px] rotate-180 [mask-image:url('/follow-list/brand-mask.svg')] [mask-size:100%_100%]">
@@ -79,7 +79,7 @@ export default function FollowList({ cards }: { cards: readonly FollowCardProps[
 
         <header className="relative shrink-0 text-center">
           <h1 id="follow-list-title" className="grid h-[57px] -translate-x-[13px] place-items-center text-[48px] leading-none font-semibold">@joe circle</h1>
-          <button type="button" disabled aria-label="Close" className="absolute top-[2px] right-[50px] grid size-[55px] place-items-center rounded-full border border-[#3b3b3d] bg-[#1d1d1e]">
+          <button type="button" disabled aria-label="Close" className="absolute top-[2px] right-[50px] grid size-[55px] place-items-center rounded-full border border-control-border bg-control-dark">
             <Image src="/follow-list/close.svg" alt="" width={23} height={23} unoptimized />
           </button>
           <div className="mt-6 flex justify-center gap-[69px] pl-5 text-[17px] font-semibold">
@@ -88,9 +88,9 @@ export default function FollowList({ cards }: { cards: readonly FollowCardProps[
           </div>
         </header>
 
-        <label className="relative mt-7 ml-[52px] flex h-[59px] w-[778px] shrink-0 items-center gap-[13px] rounded-[17px] border border-[#38383b] bg-[#1c1c1d] px-[18px] focus-within:border-[#73BBFF]">
+        <label className="relative mt-7 ml-[52px] flex h-[59px] w-[778px] shrink-0 items-center gap-[13px] rounded-[17px] border border-field-border bg-field px-[18px] focus-within:border-[var(--dropdown-border)]">
           <Image src="/follow-list/search.svg" alt="" width={22} height={22} unoptimized />
-          <input type="search" aria-label="Search by name or class" placeholder="Search" value={search} onChange={(event) => setSearch(event.target.value)} className="h-full min-w-0 flex-1 outline-none placeholder:text-[#a8adb5]" />
+          <input type="search" aria-label="Search by name or class" placeholder="Search" value={search} onChange={(event) => setSearch(event.target.value)} className="h-full min-w-0 flex-1 outline-none placeholder:text-white placeholder:opacity-100" />
         </label>
 
         <div
@@ -103,8 +103,8 @@ export default function FollowList({ cards }: { cards: readonly FollowCardProps[
         >
           <FollowGrid cards={matches} query={query} />
         </div>
-        <div ref={topFadeRef} aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-[260px] h-7 bg-linear-to-b from-black to-transparent opacity-0" />
-        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-[var(--follow-list-fade)] bg-linear-to-b from-transparent to-black" />
+        <div ref={topFadeRef} aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-[260px] h-7 bg-linear-to-b from-background to-transparent opacity-0" />
+        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-[var(--follow-list-fade)] bg-linear-to-b from-transparent to-background" />
         <div aria-hidden="true" hidden={matches.length <= 6} className="pointer-events-none absolute top-[288px] right-[18px] bottom-6 w-4">
           <div
             ref={thumbRef}
@@ -112,7 +112,7 @@ export default function FollowList({ cards }: { cards: readonly FollowCardProps[
             onPointerMove={dragScrollbar}
             className="group pointer-events-auto absolute top-0 flex h-[107px] w-full cursor-grab touch-none justify-center select-none active:cursor-grabbing"
           >
-            <div className="w-1.5 rounded-full bg-[#383737] group-hover:bg-[#555454]" />
+            <div className="w-1.5 rounded-full bg-[#3d3b40] group-hover:bg-control-border" />
           </div>
         </div>
         <p role="status" className="sr-only">{matches.length} results</p>

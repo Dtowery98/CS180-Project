@@ -11,7 +11,7 @@ const Landing = () => {
       <Button
         text="LOGIN"
         onClick={() => router.push("/login")}
-        className="bg-black text-white px-6 py-3 hover:bg-gray-800"
+        className="bg-control-light text-control-ink px-6 py-3 hover:bg-control-light/90"
       />
     </div>
   );

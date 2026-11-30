@@ -5,8 +5,8 @@
     flex-direction: column;
     align-items: center;
     padding: 112px 16px 24px;
-    background: #050505;
-    color: #f9fafb;
+    background: var(--background);
+    color: var(--foreground);
     text-align: center;
 }
 
@@ -15,7 +15,7 @@
     top: 12px;
     left: 16px;
     width: 96px;
-    color: #a3a3a3;
+    color: var(--label);
     font-size: 12px;
     font-weight: 500;
     line-height: 1.25;
@@ -55,6 +55,7 @@
 }
 
 .verification-slots {
+    --cs-slot-border: var(--field-border);
     --cs-gap: clamp(6px, 2vw, 16px);
     --cs-slot-ratio: 132 / 182;
     --cs-digit-scale: 0.7272727;

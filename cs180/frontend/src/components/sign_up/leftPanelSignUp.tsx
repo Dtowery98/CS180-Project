@@ -2,7 +2,7 @@ import { PublicProfileIllustration } from "@/components/profile-illustration/pub
 
 const LeftPanelSignUp = () => {
   return (
-    <div className="relative flex min-h-screen w-full flex-col bg-black px-5 py-5 text-white md:px-8">
+    <div className="relative flex min-h-screen w-full flex-col bg-background px-5 py-5 text-foreground md:px-8">
         {/* Logo */}
         <div className="flex flex-col items-start">
             <img
@@ -10,7 +10,7 @@ const LeftPanelSignUp = () => {
             alt="R'Space logo"
             className="h-auto w-24 object-contain"
             />
-            <h1 className="text-[#A3A3A3]">
+            <h1 className="text-label">
             Made by BARD
             </h1>
         </div>

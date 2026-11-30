@@ -53,7 +53,7 @@ const cards = [
 
 export default function ConnectionsPreview() {
   return (
-    <main className="min-h-dvh bg-[#1e1e1e] p-5">
+    <main className="min-h-dvh bg-background p-5">
       <ConnectionGrid cards={cards} />
     </main>
   );

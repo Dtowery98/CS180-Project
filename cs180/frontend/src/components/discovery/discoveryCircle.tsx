@@ -198,7 +198,7 @@ export default function DiscoveryCircle({ people, selectedId, onSelect }: Circle
         <section className="min-h-0 min-w-0">
             <div className="mx-auto flex h-full w-full max-w-[520px] flex-col">
                 <div className="flex min-h-0 flex-1 items-start justify-center [container-type:size]">
-                    <div className="@container relative aspect-[471/555] w-[min(100%,84.86cqh)] overflow-hidden rounded-[min(50px,8cqh)] bg-[#121212]">
+                    <div className="@container relative aspect-[471/555] w-[min(100%,84.86cqh)] overflow-hidden rounded-[min(50px,8cqh)] bg-circle-surface">
                         <div
                             ref={scrollRef}
                             role="region"
@@ -210,7 +210,7 @@ export default function DiscoveryCircle({ people, selectedId, onSelect }: Circle
                             <CirclePattern people={people} selectedId={selectedId} onSelect={onSelect} />
                             <CirclePattern duplicate people={people} selectedId={selectedId} onSelect={onSelect} />
                         </div>
-                        <div aria-hidden="true" className="pointer-events-none absolute right-4 bottom-[10%] left-0 h-[clamp(18px,12%,64px)] bg-linear-to-b from-transparent to-[#121212]" />
+                        <div aria-hidden="true" className="pointer-events-none absolute right-4 bottom-[10%] left-0 h-[clamp(18px,12%,64px)] bg-linear-to-b from-transparent to-circle-surface" />
                         <div aria-hidden="true" className="pointer-events-none absolute top-0 right-1 bottom-[10%] w-4">
                             <div
                                 ref={thumbRef}
@@ -219,10 +219,10 @@ export default function DiscoveryCircle({ people, selectedId, onSelect }: Circle
                                 onPointerMove={dragScrollbar}
                                 onLostPointerCapture={() => { dragY.current = null; }}
                             >
-                                <div className="w-2.5 rounded-full bg-[#383737] hover:bg-[#555454]" />
+                                <div className="w-2.5 rounded-full bg-field hover:bg-control-border" />
                             </div>
                         </div>
-                        <p className="absolute inset-x-0 bottom-0 flex h-[10%] items-center justify-center bg-[#121212] text-center text-[5.096cqw] leading-tight text-[#7b7b7b]">
+                        <p className="absolute inset-x-0 bottom-0 flex h-[10%] items-center justify-center bg-circle-surface text-center text-[5.096cqw] leading-tight text-label">
                             click to view schedule
                         </p>
                     </div>

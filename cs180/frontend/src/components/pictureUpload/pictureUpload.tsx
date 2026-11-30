@@ -101,9 +101,9 @@ const ZoomIcon = ({ className }: IconProps) => (
 type ButtonVariant = "primary" | "outline" | "ghost";
 
 const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
-  primary: "border border-[#D4D4D4] bg-[#050505] text-[#D4D4D4] hover:bg-[#D4D4D4]/10",
+  primary: "border border-[#D4D4D4] bg-control-dark text-[#D4D4D4] hover:bg-[#D4D4D4]/10",
   outline:
-    "border border-[#D4D4D4] bg-[#D4D4D4] text-[#050505] hover:bg-[#D4D4D4]/80",
+    "border border-[#D4D4D4] bg-[#D4D4D4] text-control-ink hover:bg-[#D4D4D4]/80",
   ghost: "text-[#D4D4D4] hover:bg-[#D4D4D4]/10",
 };
 
@@ -420,7 +420,7 @@ export default function FileUpload({ onPhotoChange }: { onPhotoChange?: (photo: 
                 onClick={openFilePicker}
                 aria-label="Edit photo"
                 title="Choose a new photo"
-                className="absolute bottom-[14.65%] right-[14.65%] flex size-11 translate-x-1/2 translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-4 border-[#050505] bg-white text-[#050505] shadow-md transition-colors hover:bg-neutral-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                className="absolute bottom-[14.65%] right-[14.65%] flex size-11 translate-x-1/2 translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-4 border-background bg-white text-control-ink shadow-md transition-colors hover:bg-neutral-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
               >
                 <Pencil className="size-4" aria-hidden="true" />
               </button>

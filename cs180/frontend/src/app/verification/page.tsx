@@ -34,7 +34,7 @@ export default function Verification() {
                     slotSize={132}
                     gap={58}
                     radius={30}
-                    slotColor="#252628"
+                    slotColor="var(--field)"
                     ariaLabel="6-digit confirmation code"
                     className="verification-slots"
                 />
@@ -44,12 +44,12 @@ export default function Verification() {
                 <Button
                     text="Next"
                     onClick={() => router.push("/verification")}
-                    className="verification-button rounded-full bg-[#F5F5F5] px-6 text-[#121212] hover:bg-gray-400"
+                    className="verification-button rounded-full bg-control-light px-6 text-control-ink hover:bg-control-light/90"
                 />
                 <Button
                     text="I didn’t get the code"
                     href="/sign_up"
-                    className="verification-button rounded-full border border-[#2A2A2A] bg-[#121212] px-6 text-[#F5F5F5] hover:bg-gray-400"
+                    className="verification-button rounded-full px-6 text-[#d4d4d4] hover:text-foreground"
                 />
             </div>
         </main>

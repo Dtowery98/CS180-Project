@@ -5,6 +5,7 @@ import Image from "next/image";
 import NumberFlow from "@number-flow/react";
 import Lenis from "lenis";
 import styles from "@/app/onboarding/step2/schedule.module.css";
+import { SCHEDULE_EVENT_COLORS } from "@/utils/schedule";
 
 // ---- Types ------------------------------------------------------------
 type Day = "Mon" | "Tue" | "Wed" | "Thu" | "Fri";
@@ -52,14 +53,6 @@ const SCHEDULE_END = 21;
 const SCHEDULE_ROW_HEIGHT = 54;
 const SCHEDULE_HOURS = Array.from({ length: SCHEDULE_END - SCHEDULE_START }, (_, index) => SCHEDULE_START + index);
 const assets = "/onboarding/schedule";
-
-const COLORS: string[] = [
-  "bg-teal-500",
-  "bg-orange-500",
-  "bg-red-500",
-  "bg-lime-300 text-black",
-  "bg-indigo-300 text-black",
-];
 
 function formatHour(h: number): string {
   const minutes = Math.round((h%1) * 60);
@@ -194,7 +187,7 @@ export default function Calendar({ initialEvents = [], extraEvents = [], fillHei
         end: endHour,
         title: title.trim(),
         location: location.trim() || undefined,
-        color: COLORS[prev.length % COLORS.length],
+        color: SCHEDULE_EVENT_COLORS[prev.length % SCHEDULE_EVENT_COLORS.length],
       },
     ]);
     setDraft(null);
@@ -261,8 +254,7 @@ export default function Calendar({ initialEvents = [], extraEvents = [], fillHei
                   {allEvents.filter((event) => event.day === day).map((event) => (
                     <div
                       key={event.id}
-                      className={styles.classBlock}
-                      data-color={event.color.split(" ")[0]}
+                      className={`${styles.classBlock} ${event.color}`}
                       style={{ top: (event.start - scheduleStart) * SCHEDULE_ROW_HEIGHT + 2, height: Math.max(18, (event.end - event.start) * SCHEDULE_ROW_HEIGHT - 4) }}
                     >
                       <strong>{event.title}</strong>
@@ -414,10 +406,10 @@ export default function Calendar({ initialEvents = [], extraEvents = [], fillHei
   }
 
   return (
-    <div className={`w-full rounded-xl p-4 text-white ${fillHeight ? "flex h-full min-h-0 flex-col" : "max-w-5xl bg-black"}`}>
+    <div className={`w-full rounded-xl p-4 text-white ${fillHeight ? "flex h-full min-h-0 flex-col" : "max-w-5xl bg-calendar-surface"}`}>
       {/* Header row: "Time" + weekdays (stays fixed while the body scrolls) */}
-      <div className="panel-scrollbar grid shrink-0 grid-cols-[80px_repeat(5,1fr)] overflow-y-hidden border-b border-neutral-800 pb-2">
-        <div className="text-sm text-neutral-500">Time</div>
+      <div className="panel-scrollbar grid shrink-0 grid-cols-[80px_repeat(5,1fr)] overflow-y-hidden border-b border-field-border pb-2">
+        <div className="text-sm text-label">Time</div>
         {DAYS.map((d) => (
           <div key={d} className="text-center font-semibold">
             {d}
@@ -437,7 +429,7 @@ export default function Calendar({ initialEvents = [], extraEvents = [], fillHei
             {HOURS.map((h) => (
               <div
                 key={h}
-                className="h-14 pr-2 pt-1 text-right text-xs text-neutral-400"
+                className="h-14 pr-2 pt-1 text-right text-xs text-label"
               >
                 {formatHour(h)}
               </div>
@@ -446,7 +438,7 @@ export default function Calendar({ initialEvents = [], extraEvents = [], fillHei
 
           {/* Columns 2–6: weekday columns */}
           {DAYS.map((day) => (
-            <div key={day} className="relative border-l border-neutral-800">
+            <div key={day} className="relative border-l border-field-border">
               {/* Layer 1: clickable hour slots */}
               {HOURS.map((hour) => {
                 const taken = isOccupied(day, hour);
@@ -457,7 +449,7 @@ export default function Calendar({ initialEvents = [], extraEvents = [], fillHei
                     disabled={taken}
                     onClick={() => openSlot(day, hour)}
                     aria-label={`Add event ${day} ${formatHour(hour)}`}
-                    className="block h-14 w-full border-t border-neutral-800 hover:bg-neutral-900 disabled:cursor-default disabled:hover:bg-transparent"
+                    className="block h-14 w-full border-t border-field-border hover:bg-field disabled:cursor-default disabled:hover:bg-transparent"
                   />
                 );
               })}
@@ -495,7 +487,7 @@ export default function Calendar({ initialEvents = [], extraEvents = [], fillHei
           <form
             onSubmit={saveEvent}
             onClick={(e) => e.stopPropagation()}
-            className="w-80 space-y-3 rounded-lg bg-neutral-900 p-5"
+            className="w-80 space-y-3 rounded-lg border border-control-border bg-background p-5"
           >
             <h2 className="font-semibold">
               New event · {draft.day} {formatHour(draft.hour)}
@@ -505,20 +497,20 @@ export default function Calendar({ initialEvents = [], extraEvents = [], fillHei
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Title (e.g. CS 101)"
-              className="w-full rounded bg-neutral-800 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-teal-500"
+              className="w-full rounded bg-field px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-label"
             />
             <input
               value={location}
               onChange={(e) => setLocation(e.target.value)}
               placeholder="Location (e.g. Room 204)"
-              className="w-full rounded bg-neutral-800 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-teal-500"
+              className="w-full rounded bg-field px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-label"
             />
             <label className="flex items-center justify-between text-sm">
-              <span className="text-neutral-300">Ends</span>
+              <span className="text-label">Ends</span>
               <select
                 value={endHour}
                 onChange={(e) => setEndHour(Number(e.target.value))}
-                className="rounded bg-neutral-800 px-3 py-2 outline-none focus:ring-2 focus:ring-teal-500"
+                className="rounded bg-field px-3 py-2 outline-none focus:ring-2 focus:ring-label"
               >
                 {endOptions.map((h) => (
                   <option key={h} value={h}>
@@ -531,13 +523,13 @@ export default function Calendar({ initialEvents = [], extraEvents = [], fillHei
               <button
                 type="button"
                 onClick={() => setDraft(null)}
-                className="rounded px-3 py-1.5 text-sm text-neutral-300 hover:bg-neutral-800"
+                className="rounded px-3 py-1.5 text-sm text-label hover:bg-field"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="rounded bg-teal-500 px-3 py-1.5 text-sm font-semibold text-black hover:bg-teal-400"
+                className="rounded bg-control-light px-3 py-1.5 text-sm font-semibold text-control-ink hover:bg-control-light/90"
               >
                 Save
               </button>

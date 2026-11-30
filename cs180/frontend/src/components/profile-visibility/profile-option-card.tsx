@@ -37,7 +37,7 @@ export function ProfileOptionCard({ profile, selected, activation, isSaving, onS
                 className="peer sr-only"
                 aria-describedby={`${profile.value}-description`}
             />
-            <div className="flex h-full flex-col items-center rounded-[24px] border border-white/12 bg-[#121212] pb-[clamp(10px,4.3dvh,32px)] transition-colors duration-300 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-[6px] peer-focus-visible:outline-white hover:bg-[#181818] sm:rounded-[32px] motion-reduce:transition-none">
+            <div className="flex h-full flex-col items-center rounded-[24px] border border-white/12 bg-field pb-[clamp(10px,4.3dvh,32px)] transition-colors duration-300 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-[6px] peer-focus-visible:outline-white hover:bg-field-border sm:rounded-[32px] motion-reduce:transition-none">
                 <motion.div
                     aria-hidden="true"
                     initial={false}
@@ -56,7 +56,7 @@ export function ProfileOptionCard({ profile, selected, activation, isSaving, onS
                 />
                 <Illustration selected={selected} activation={activation} active={!isSaving && (hovered || focused)} />
                 <span className="text-[clamp(15px,3.1dvh,23px)] font-medium leading-snug tracking-[-0.025em]">{profile.title}</span>
-                <span id={`${profile.value}-description`} className="mt-2 max-w-[264px] px-2 text-center text-xs leading-normal text-[#B0B2B8] sm:text-sm">
+                <span id={`${profile.value}-description`} className="mt-2 max-w-[264px] px-2 text-center text-xs leading-normal text-[#b8bdc4] sm:text-sm">
                     {profile.description}
                 </span>
             </div>
