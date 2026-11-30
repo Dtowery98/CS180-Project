@@ -1,20 +1,62 @@
 ﻿"use client";
-
+import { useEffect, useState } from "react";
+import { getMyContacts, saveMyContacts } from "@/app/contacts/actions";
 import Image from "next/image";
 import Logo from "@/components/logo";
 import Button from "@/components/ui/button";
 
 const artwork = "/connections";
+type FieldId = "discord" | "instagram" | "phone" | "snapchat";
 
-const fields = [
+const fields: { id: FieldId; label: string; placeholder: string; type: string }[] = [
   { id: "discord", label: "Discord", placeholder: "Add discord code", type: "text" },
   { id: "instagram", label: "Instagram", placeholder: "Add @username", type: "text" },
   { id: "phone", label: "Phone number", placeholder: "Add phone number", type: "tel" },
   { id: "snapchat", label: "Snapchat", placeholder: "Add @username", type: "text" },
 ];
 
-export default function AddConnection() {
-  return (
+type AddConnectionProps = {
+  onSaved?: () => void;   // called after a successful save
+  onClose?: () => void;   // called when the ✕ is clicked
+}; 
+
+export default function AddConnection({ onSaved, onClose }: AddConnectionProps) {   // ← replaces the old line
+    // What's typed in each field
+  const [values, setValues] = useState<Record<FieldId, string>>({
+    discord: "",
+    instagram: "",
+    phone: "",
+    snapchat: "",
+  });
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  // Pre-fill with anything this student saved before
+  useEffect(() => {
+    getMyContacts().then((saved) => {
+      if (!saved) return;
+      setValues({
+        discord: saved.discord ?? "",
+        instagram: saved.instagram ? `@${saved.instagram}` : "",
+        phone: saved.phone ?? "",
+        snapchat: saved.snapchat ? `@${saved.snapchat}` : "",
+      });
+    });
+  }, []);
+
+  async function handleSave() {
+    setSaving(true);
+    setError("");
+    const result = await saveMyContacts(values);
+    setSaving(false);
+    if (result.error) {
+      setError(result.error);
+      return;
+    }
+    onSaved?.();
+  }                // ← new
+
+  return (   
     <div className="flex w-full overflow-x-auto">
       <section
         aria-label="Connections"
@@ -60,8 +102,8 @@ export default function AddConnection() {
           <button
             type="button"
             aria-label="Close connections"
-            className="absolute left-[766px] top-[6px] grid size-[55px] cursor-pointer place-items-center rounded-full border border-control-border bg-control-dark"
-          >
+            onClick={onClose}
+            className="absolute left-[766px] top-[6px] grid size-[55px] cursor-pointer place-items-center rounded-full border border-control-border bg-control-dark"          >
             <Image src={artwork + "/close.svg"} alt="" width={23} height={23} unoptimized />
           </button>
         </header>
@@ -90,6 +132,7 @@ export default function AddConnection() {
             </div>
 
             {fields.map(({ id, label, placeholder, type }) => (
+              
               <label
                 key={id}
                 className="relative ml-[204px] flex w-[520px] flex-col text-[20px] leading-[28px] font-medium text-[#9ca3af]"
@@ -102,6 +145,8 @@ export default function AddConnection() {
                 )}
                 <input
                   type={type}
+                                    value={values[id]}
+                  onChange={(e) => setValues((prev) => ({ ...prev, [id]: e.target.value }))}
                   aria-label={label}
                   aria-describedby={id === "discord" ? "connection-discord-help" : undefined}
                   placeholder={placeholder}
@@ -113,8 +158,13 @@ export default function AddConnection() {
           </div>
         </div>
 
+                {error && (
+          <p className="absolute inset-x-0 top-[770px] text-center text-[20px] text-red-500">{error}</p>
+        )}
         <Button
-          text="Save"
+          text={saving ? "Saving..." : "Save"}
+          onClick={handleSave}
+          disabled={saving}
           className="absolute left-[130px] top-[819px] grid h-[108px] w-[618px] place-items-center rounded-[54px] border border-[#d4d4d4] bg-[#f5f5f5] text-[36px] leading-normal font-medium text-[#121212]"
         />
       </section>

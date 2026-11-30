@@ -4,15 +4,23 @@ import { useId } from "react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { highlightMatch } from "@/utils/search-highlight";
 
+export type FollowCardAction = {
+  label: string;
+  onClick: () => void;
+  variant?: "primary" | "secondary";
+};
+
 export type FollowCardProps = {
   id: string;
   name: string;
   avatar: string;
   banner: string;
   courses: readonly string[];
+  actions?: readonly FollowCardAction[];   //  buttons at the bottom ( accept / Decline)
+  onOpen?: () => void;                     // clicking the avatar or name
 };
 
-export default function FollowCard({ name, avatar, banner, courses, query }: FollowCardProps & { query: string }) {
+export default function FollowCard({ name, avatar, banner, courses, actions = [], onOpen, query }: FollowCardProps & { query: string }) {
   const tooltipId = useId();
 
   return (
@@ -25,6 +33,16 @@ export default function FollowCard({ name, avatar, banner, courses, query }: Fol
       <h2 className="absolute inset-x-3 top-[137px] truncate text-[19px] leading-[28px] font-normal">
         {highlightMatch(name, query)}
       </h2>
+
+            {onOpen && (
+        <button
+          type="button"
+          onClick={onOpen}
+          aria-label={`View ${name}'s contact info`}
+          className="absolute inset-x-0 top-0 h-[160px] cursor-pointer rounded-t-[24.583px]"
+        />
+      )}
+
       {courses.length > 0 && (
         <p className="absolute inset-x-3 top-[161px] flex justify-center text-[14.5px] leading-[24px] text-[#a8adb5]">
           <Tooltip>
@@ -38,7 +56,26 @@ export default function FollowCard({ name, avatar, banner, courses, query }: Fol
           </Tooltip>
         </p>
       )}
-      <button type="button" disabled className="absolute bottom-[11px] left-1/2 h-[40px] w-[106px] -translate-x-1/2 rounded-full bg-[#fafafa] text-[13.4px] font-semibold text-[#131314]">Add friend</button>
+     
+           {actions.length > 0 && (
+        <div className="absolute bottom-[11px] left-1/2 flex -translate-x-1/2 gap-2">
+          {actions.map((action) => (
+            <button
+              key={action.label}
+              type="button"
+              onClick={action.onClick}
+              className={`h-[40px] min-w-[96px] whitespace-nowrap rounded-full px-4 text-[13.4px] font-semibold ${
+                action.variant === "secondary"
+                  ? "border border-[#38383b] bg-[#1c1c1d] text-[#fafafa]"
+                  : "bg-[#fafafa] text-[#131314]"
+              }`}
+            >
+              {action.label}
+            </button>
+          ))}
+        </div>
+      )}
+      
     </article>
   );
 }

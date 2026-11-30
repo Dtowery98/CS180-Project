@@ -8,7 +8,27 @@ import { matchesSearch, normalizeSearch } from "@/utils/search-highlight";
 import type { FollowCardProps } from "./FollowCard";
 import FollowGrid from "./FollowGrid";
 
-export default function FollowList({ cards }: { cards: readonly FollowCardProps[] }) {
+type FollowTab = { id: string; label: string };
+
+type FollowListProps = {
+  cards: readonly FollowCardProps[];
+  title?: string;
+  tabs?: readonly FollowTab[];
+  activeTab?: string;
+  onTabChange?: (id: string) => void;
+  onClose?: () => void;
+};
+
+
+
+export default function FollowList({
+  cards,
+  title = "@joe circle",
+  tabs = [{ id: "friends", label: "27 Friends" }, { id: "following", label: "16 Following" }],
+  activeTab = "friends",
+  onTabChange,
+  onClose,
+}: FollowListProps) {
   const [search, setSearch] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
   const scrollAnimation = useRef<Lenis | null>(null);
@@ -81,14 +101,30 @@ export default function FollowList({ cards }: { cards: readonly FollowCardProps[
         />
 
         <header className="relative shrink-0 text-center">
-          <h1 id="follow-list-title" className="grid h-[57px] -translate-x-[13px] place-items-center text-[48px] leading-none font-semibold">@joe circle</h1>
-          <button type="button" disabled aria-label="Close" className="absolute top-[2px] right-[50px] grid size-[55px] place-items-center rounded-full border border-control-border bg-control-dark">
+          <h1 id="follow-list-title" className="grid h-[57px] -translate-x-[13px] place-items-center text-[48px] leading-none font-semibold">{title}</h1>
+          <button type="button" disabled={!onClose} onClick={onClose} aria-label="Close" className="absolute top-[2px] right-[50px] grid size-[55px] place-items-center rounded-full border border-control-border bg-control-dark">
             <Image src="/follow-list/close.svg" alt="" width={23} height={23} unoptimized />
           </button>
-          <div className="mt-6 flex justify-center gap-[69px] pl-5 text-[17px] font-semibold">
-            <button type="button" disabled className="h-[53px] w-[176px] rounded-full bg-[#fafafa] text-[#121213]">27 Friends</button>
-            <button type="button" disabled className="h-[53px] w-[187px] rounded-full border border-[#38383b] bg-[#1c1c1d]">16 Following</button>
+                    <div className="mt-6 flex justify-center gap-[69px] pl-5 text-[17px] font-semibold">
+            {tabs.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => onTabChange?.(tab.id)}
+                disabled={!onTabChange}
+                className={`h-[53px] min-w-[176px] rounded-full px-6 ${
+                  tab.id === activeTab
+                    ? "bg-[#fafafa] text-[#121213]"
+                    : "border border-[#38383b] bg-[#1c1c1d]"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
           </div>
+          
+            
+          
         </header>
 
         <label className="relative mt-7 ml-[52px] flex h-[59px] w-[778px] shrink-0 items-center gap-[13px] rounded-[17px] border border-field-border bg-field px-[18px] focus-within:border-[var(--dropdown-border)]">

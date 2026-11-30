@@ -16,6 +16,13 @@ export type ClubOption = {
     name: string;
 };
 
+export type Contacts = {
+    instagram: string | null;
+    discord: string | null;
+    phone: string | null;
+    snapchat: string | null;
+}; 
+
 export type AuthResult = {
     user: User | null;
     error: string | null;
@@ -111,4 +118,25 @@ export type SectionResult = {
         building: string | null;
         room: string | null;
     }[];
+};
+
+
+
+// How you relate to another student
+export type FriendStatus = "none" | "requested" | "incoming" | "friends";
+
+// A pending request someone sent you
+export type FriendRequest = {
+    sender_id: string;
+    full_name: string;
+    avatar_url: string | null;
+    created_at: string;
+};
+
+// An accepted friend, with their contact info
+export type Friend = {
+    id: string;
+    full_name: string;
+    avatar_url: string | null;
+    contacts: Contacts | null;
 };
