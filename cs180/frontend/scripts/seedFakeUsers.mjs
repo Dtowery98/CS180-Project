@@ -1,4 +1,4 @@
-// Creates fake students for LOCAL testing: accounts, profiles (with photos), classes and clubs.
+// Creates fake students for LOCAL testing: accounts, profiles (with photos), classes, clubs and contacts.
 //
 // Usage, from cs180/frontend, with `npx supabase start` running:
 //   SUPABASE_SERVICE_ROLE_KEY=<key> node scripts/seedFakeUsers.mjs [count]
@@ -121,6 +121,18 @@ async function main() {
             .from("student_clubs")
             .insert(pickSome(clubs, 2 + Math.floor(random() * 3)).map((c) => ({ student_id: id, club_id: c.id })));
         if (clubsInsertError) throw clubsInsertError;
+
+        // Contacts: each one filled in about 70% of the time, so some friends have fewer cards
+        const handle = `${fullName.toLowerCase().replace(" ", ".")}${i}`;
+        const maybe = (value) => (random() < 0.7 ? value : null);
+        const { error: contactsError } = await supabase.from("profile_contacts").upsert({
+            id,
+            instagram: maybe(handle),
+            snapchat: maybe(handle.replace(".", "_")),
+            discord: maybe(handle.replace(".", "")),
+            phone: maybe(`951-555-${String(1000 + i).padStart(4, "0")}`),
+        });
+        if (contactsError) throw contactsError;
 
         console.log(`✓ ${email.padEnd(16)} ${fullName.padEnd(18)} ${picks.length} sections`);
     }
