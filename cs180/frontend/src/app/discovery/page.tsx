@@ -9,6 +9,10 @@ import { getStudentSchedule, getMyProfile } from "@/app/matches/actions";
 import { sectionsToEvents } from "@/utils/schedule";
 import type { Profile, SectionResult } from "@/services/types";
 
+import { sendFriendRequest, acceptFriendRequest, getFriendStatus } from "@/app/friends/actions";
+import type { FriendStatus } from "@/services/types";
+
+
 export default function Discovery() {
         const [matches, setMatches] = useState<Match[]>([]);
     const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -43,6 +47,41 @@ export default function Discovery() {
             cancelled = true;
         };
     }, [selectedId]);
+    const [friendStatus, setFriendStatus] = useState<FriendStatus>("none");
+
+    // Whenever the selected person changes, load your status with them
+    useEffect(() => {
+        if (!selectedId) return;
+        let cancelled = false;
+        getFriendStatus(selectedId).then((status) => {
+            if (!cancelled) setFriendStatus(status);
+        });
+        return () => {
+            cancelled = true;
+        };
+    }, [selectedId]);
+
+
+
+
+    // Add (send a request) or Accept (their request)
+    async function handleAdd() {
+        if (!selectedId) return;
+        const result = friendStatus === "incoming"
+            ? await acceptFriendRequest(selectedId)
+            : await sendFriendRequest(selectedId);
+        if (result.error) {
+            alert(result.error);
+            return;
+        }
+        setFriendStatus(await getFriendStatus(selectedId)); // refresh the button
+    }
+
+
+
+
+
+
 
     const selected = matches.find((m) => m.id === selectedId) ?? null;
 
@@ -70,10 +109,12 @@ export default function Discovery() {
                 </div>
             </header>
             <div className="mx-auto mt-3 grid min-h-0 w-full flex-1 grid-rows-[minmax(0,1.2fr)_minmax(0,1fr)] gap-3 lg:mt-[calc(17*var(--frame-unit))] lg:max-w-[calc(1220px+12*var(--frame-unit))] lg:grid-cols-[minmax(0,70fr)_minmax(0,52fr)] lg:grid-rows-[minmax(0,1fr)] lg:gap-[calc(12*var(--frame-unit))]">
-                               <BannerCalendar
+                                              <BannerCalendar
                     name={selected?.full_name ?? null}
                     avatarUrl={selected?.avatar_url ?? null}
                     events={sectionsToEvents(schedule)}
+                    friendStatus={friendStatus}
+                    onAdd={handleAdd}
                 />
                                 <DiscoveryCircle people={people} selectedId={selectedId} onSelect={setSelectedId} />
             </div>
