@@ -11,7 +11,7 @@ import type { Profile, SectionResult } from "@/services/types";
 import Link from "next/link";
 import { sendFriendRequest, acceptFriendRequest, getFriendStatus } from "@/app/friends/actions";
 import type { FriendStatus } from "@/services/types";
-
+import LogoutButton from "@/components/logoutButton";
 
 export default function Discovery() {
         const [matches, setMatches] = useState<Match[]>([]);
@@ -102,14 +102,15 @@ export default function Discovery() {
                 />
                 <SearchBar className="col-span-2 row-start-2 mx-auto max-w-md md:col-span-1 md:col-start-2 md:row-start-1 lg:max-w-[min(520px,calc(520*var(--frame-unit)))]" />
                 
-                               <Link href="/friends" className="col-start-2 row-start-1 inline-flex items-center gap-2.5 justify-self-end rounded-full border border-white/10 bg-white/5 py-1.5 pl-1.5 pr-3.5 shadow-[0_8px_24px_-8px_rgba(0,0,0,0.40)] md:col-start-3">
-                                       <img src={me?.avatar_url ?? "/Circular-visual-01.svg"} alt="" className="size-9 shrink-0 rounded-full object-cover sm:size-11" />
-                    <span className="whitespace-nowrap text-sm font-medium leading-none text-foreground sm:text-base">
-                        {me?.full_name ?? ""}
-                    </span>
-                             
-
-                  </Link>
+                                              <div className="col-start-2 row-start-1 flex items-center gap-3 justify-self-end md:col-start-3">
+                    <Link href="/friends" className="inline-flex items-center gap-2.5 rounded-full border border-white/10 bg-white/5 py-1.5 pl-1.5 pr-3.5 shadow-[0_8px_24px_-8px_rgba(0,0,0,0.40)]">
+                        <img src={me?.avatar_url ?? "/Circular-visual-01.svg"} alt="" className="size-9 shrink-0 rounded-full object-cover sm:size-11" />
+                        <span className="whitespace-nowrap text-sm font-medium leading-none text-foreground sm:text-base">
+                            {me?.full_name ?? ""}
+                        </span>
+                    </Link>
+                    <LogoutButton />
+                </div>
             </header>
 
             <div className="mx-auto mt-3 grid min-h-0 w-full flex-1 grid-rows-[minmax(0,1.2fr)_minmax(0,1fr)] gap-3 lg:mt-[calc(17*var(--frame-unit))] lg:max-w-[calc(1220px+12*var(--frame-unit))] lg:grid-cols-[minmax(0,70fr)_minmax(0,52fr)] lg:grid-rows-[minmax(0,1fr)] lg:gap-[calc(12*var(--frame-unit))]">
