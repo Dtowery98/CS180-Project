@@ -1,47 +1,109 @@
-"use client";
-// src/app/onboarding/step2.tsx
-import OnboardingNavbar from "@/components/onboardingNav/onboardingNav";
+﻿"use client";
+
+import { useEffect, useState } from "react";
+import Image from "next/image";
+import Button from "@/components/ui/button";
 import Calendar from "@/components/ui/calendar";
-import ClassSearch from "@/components/classSearch/classSearch";
-import { useState } from "react";
+import ClassSearch, { sectionKey } from "@/components/classSearch/classSearch";
 import type { SectionResult } from "@/services/types";
 import { sectionsToEvents } from "@/utils/schedule";
-import Button from "@/components/ui/button";
+import { addSection, getMySections, removeSection } from "./actions";
+import styles from "./schedule.module.css";
+
+const assets = "/onboarding/schedule";
+
 export default function OnboardingPage() {
-     const [mySections, setMySections] = useState<SectionResult[]>([]);
+  const [sections, setSections] = useState<SectionResult[]>([]);
+  const [busy, setBusy] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    getMySections()
+      .then(setSections)
+      .catch(() => setError("Couldn’t load your classes."))
+      .finally(() => setBusy(false));
+  }, []);
+
+  async function updateSections(items: SectionResult[], removing = false) {
+    if (busy) return false;
+    setBusy(true);
+    setError("");
+    try {
+      for (const section of items) {
+        const key = sectionKey(section);
+        if (!removing && sections.some((item) => sectionKey(item) === key)) continue;
+        const action = removing ? removeSection : addSection;
+        const result = await action(section.term_code, section.crn);
+        if (result.error) {
+          setError(result.error);
+          return false;
+        }
+        setSections((current) => removing
+          ? current.filter((item) => sectionKey(item) !== key)
+          : [...current, section]);
+      }
+      return true;
+    } catch {
+      setError("Couldn’t update your schedule.");
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const events = sections.flatMap((section, index) =>
+    sectionsToEvents([section], index).map((event) => ({
+      ...event,
+      title: section.course_code,
+      onRemove: () => { void updateSections([section], true); },
+    }))
+  );
+
   return (
-    <main className="p-8 bg-[#050505] min-h-screen">
-      <OnboardingNavbar currentStep={2} totalSteps={5} />
-        <div className="flex flex-col items-center gap-4">
-          <h1 className="text-7xl font-light text-white">Make Your Schedule</h1>
+    <main className={styles.page}>
+      <header className={styles.header}>
+        <div className={styles.headerTitleRow}>
+          <div className={styles.brand} aria-label="R’Space" role="img">
+            <Image src={`${assets}/brand-mark.svg`} alt="" width={50} height={49} />
+            <Image src={`${assets}/brand-symbol.svg`} alt="" width={30} height={33} />
+          </div>
+          <h1>Add your schedule</h1>
+          <ol className={styles.progress} aria-label="Step 2 of 5">
+            {[1, 2, 3, 4, 5].map((step) => (
+              <li key={step} aria-current={step === 2 ? "step" : undefined} />
+            ))}
+          </ol>
         </div>
-        <div className="flex flex-col items-center gap-4 mt-8">
-          <ClassSearch onSavedChange={setMySections} />
+        <div className={styles.headerControls}>
+          <div className={styles.freeTimeGuide}>
+            <div className={styles.freeTimeLabel}>
+              <strong>Mark your free time</strong>
+              <span className={styles.freeTimeBadge}>
+                <Image src={`${assets}/free-time.svg`} alt="" width={15} height={15} />
+                Free time
+                <span className={styles.pointer} aria-hidden="true">
+                  <Image src={`${assets}/pointer.svg`} alt="" width={18} height={18} />
+                  <Image src={`${assets}/profile.png`} alt="" width={25} height={23} />
+                </span>
+              </span>
+            </div>
+            <p>Click any empty cell to mark it as free.</p>
+          </div>
+          <div className={styles.search}>
+            <ClassSearch
+              saved={sections}
+              busy={busy}
+              onAdd={updateSections}
+              onRemove={async (sections) => { await updateSections(sections, true); }}
+            />
+            {error && <p className={styles.error} role="alert">{error}</p>}
+          </div>
         </div>
-        <div className="flex justify-center mt-8 gap-4">
-            <Calendar extraEvents={sectionsToEvents(mySections)} />
-        </div>
-            <div className="flex justify-center mt-8">
-        <Button
-          text="Continue"
-          href="/onboarding/step3"
-          className="h-[60px] w-[30vw] min-w-[240px] rounded-full bg-[#F5F7FA] text-xl text-[#050505]"
-        />
-      </div>
+      </header>
+      <Calendar extraEvents={events} scheduleMode />
+      <footer className={styles.footer}>
+        <Button text="Continue" href="/onboarding/step3" className={styles.continue} />
+      </footer>
     </main>
   );
 }
-
-/* To NAVIGATE FROM a mouse click or button click */
-
-//   import Link from "next/link";
-//   <Link href="/onboarding">Go to onboarding</Link>
-
-/* To send to another site/page */
-
-// "use client";
-// import { useRouter } from "next/navigation";
-
-// const router = useRouter();
-// // ...after login succeeds:
-// router.push("/dashboard");

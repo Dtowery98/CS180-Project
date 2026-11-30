@@ -62,11 +62,13 @@ export class SupabaseDatabase implements IDatabase {
                 section,
                 class_type,
                 instructors,
+                link_identifier,
                 courses(title),
                 meetings(days, start_time, end_time, building, room)
             `)
             .ilike("course_code", `%${search}%`)
-            .limit(10);
+            .order("course_code")
+            .limit(100);
 
         if (error) throw error;
 
@@ -125,6 +127,7 @@ export class SupabaseDatabase implements IDatabase {
                     section,
                     class_type,
                     instructors,
+                    link_identifier,
                     courses(title),
                     meetings(days, start_time, end_time, building, room)
                 )
