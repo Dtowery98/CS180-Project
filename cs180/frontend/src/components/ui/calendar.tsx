@@ -1,11 +1,10 @@
 "use client";
 
-import { FormEvent, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import NumberFlow from "@number-flow/react";
 import Lenis from "lenis";
 import styles from "@/app/onboarding/step2/schedule.module.css";
-import { SCHEDULE_EVENT_COLORS } from "@/utils/schedule";
 
 // ---- Types ------------------------------------------------------------
 type Day = "Mon" | "Tue" | "Wed" | "Thu" | "Fri";
@@ -19,11 +18,6 @@ export interface CalendarEvent {
   location?: string;
   color: string;
   onRemove?: () => void;
-}
-
-interface Slot {
-  day: Day;
-  hour: number;
 }
 
 interface CalendarProps {
@@ -70,18 +64,14 @@ function formatRange(start: number, end: number): string {
 
 // ---- Component --------------------------------------------------------
 export default function Calendar({ initialEvents = [], extraEvents = [], fillHeight = false, scheduleMode = false }: CalendarProps) {
-  const [events, setEvents] = useState<CalendarEvent[]>(initialEvents);
-  const [draft, setDraft] = useState<Slot | null>(null); // open form's slot
-  const [endHour, setEndHour] = useState(1);
-  const [title, setTitle] = useState("");
-  const [location, setLocation] = useState("");
+  const [startingEvents] = useState(initialEvents);
   const scrollRef = useRef<HTMLDivElement>(null);
   const [freeTime, setFreeTime] = useState<FreeTime[]>([]);
   const [freeDraft, setFreeDraft] = useState<FreeTimeDraft | null>(null);
   const [details, setDetails] = useState<string | null>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const allEvents = [...events, ...extraEvents];
+  const allEvents = [...startingEvents, ...extraEvents];
   const scheduleStart = Math.min(SCHEDULE_START, ...allEvents.map((event) => Math.floor(event.start)));
   const scheduleEnd = Math.max(SCHEDULE_END, ...allEvents.map((event) => Math.ceil(event.end)));
   const scheduleHours = scheduleStart === SCHEDULE_START && scheduleEnd === SCHEDULE_END
@@ -150,56 +140,6 @@ export default function Calendar({ initialEvents = [], extraEvents = [], fillHei
     });
     return () => scroll.destroy();
   }, [scheduleMode]);
-
-  // A slot is taken if ANY event covers it, not just one starting there.
-  const isOccupied = (day: Day, hour: number): boolean =>
-    allEvents.some((e) => e.day === day && hour < e.end && hour + 1 > e.start);
-
-  const overlaps = (day: Day, start: number, end: number): boolean =>
-    allEvents.some((e) => e.day === day && start < e.end && end > e.start);
-
-  // Latest allowed end time: the next event's start that day, or midnight.
-  function maxEndFor(slot: Slot): number {
-    const nextStarts = allEvents
-      .filter((e) => e.day === slot.day && e.start > slot.hour)
-      .map((e) => e.start);
-    return nextStarts.length ? Math.min(...nextStarts) : 24;
-  }
-
-  function openSlot(day: Day, hour: number) {
-    setDraft({ day, hour });
-    setEndHour(hour + 1);
-    setTitle("");
-    setLocation("");
-  }
-
-  function saveEvent(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (!draft || !title.trim()) return;
-    if (endHour <= draft.hour || overlaps(draft.day, draft.hour, endHour)) return;
-    const slot = draft;
-    setEvents((prev) => [
-      ...prev,
-      {
-        id: crypto.randomUUID(),
-        day: slot.day,
-        start: slot.hour,
-        end: endHour,
-        title: title.trim(),
-        location: location.trim() || undefined,
-        color: SCHEDULE_EVENT_COLORS[prev.length % SCHEDULE_EVENT_COLORS.length],
-      },
-    ]);
-    setDraft(null);
-  }
-
-  // End-time choices: one hour after the start, up to the next event.
-  const endOptions: number[] = draft
-    ? Array.from(
-        { length: maxEndFor(draft) - draft.hour },
-        (_, i) => draft.hour + 1 + i
-      )
-    : [];
 
   if (scheduleMode) {
     const calendarHeight = scheduleHours.length * SCHEDULE_ROW_HEIGHT;
@@ -439,20 +379,10 @@ export default function Calendar({ initialEvents = [], extraEvents = [], fillHei
           {/* Columns 2–6: weekday columns */}
           {DAYS.map((day) => (
             <div key={day} className="relative border-l border-field-border">
-              {/* Layer 1: clickable hour slots */}
-              {HOURS.map((hour) => {
-                const taken = isOccupied(day, hour);
-                return (
-                  <button
-                    key={hour}
-                    type="button"
-                    disabled={taken}
-                    onClick={() => openSlot(day, hour)}
-                    aria-label={`Add event ${day} ${formatHour(hour)}`}
-                    className="block h-14 w-full border-t border-field-border hover:bg-field disabled:cursor-default disabled:hover:bg-transparent"
-                  />
-                );
-              })}
+              {/* Layer 1: hour slots */}
+              {HOURS.map((hour) => (
+                <div key={hour} className="h-14 border-t border-field-border" />
+              ))}
 
               {/* Layer 2: events, positioned over the slots they cover */}
               {allEvents
@@ -477,66 +407,6 @@ export default function Calendar({ initialEvents = [], extraEvents = [], fillHei
           ))}
         </div>
       </div>
-
-      {/* New-event form, opened by clicking a slot */}
-      {draft && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60"
-          onClick={() => setDraft(null)}
-        >
-          <form
-            onSubmit={saveEvent}
-            onClick={(e) => e.stopPropagation()}
-            className="w-80 space-y-3 rounded-lg border border-control-border bg-background p-5"
-          >
-            <h2 className="font-semibold">
-              New event · {draft.day} {formatHour(draft.hour)}
-            </h2>
-            <input
-              autoFocus
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="Title (e.g. CS 101)"
-              className="w-full rounded bg-field px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-label"
-            />
-            <input
-              value={location}
-              onChange={(e) => setLocation(e.target.value)}
-              placeholder="Location (e.g. Room 204)"
-              className="w-full rounded bg-field px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-label"
-            />
-            <label className="flex items-center justify-between text-sm">
-              <span className="text-label">Ends</span>
-              <select
-                value={endHour}
-                onChange={(e) => setEndHour(Number(e.target.value))}
-                className="rounded bg-field px-3 py-2 outline-none focus:ring-2 focus:ring-label"
-              >
-                {endOptions.map((h) => (
-                  <option key={h} value={h}>
-                    {formatHour(h)} ({h - draft.hour} hr)
-                  </option>
-                ))}
-              </select>
-            </label>
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setDraft(null)}
-                className="rounded px-3 py-1.5 text-sm text-label hover:bg-field"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="rounded bg-control-light px-3 py-1.5 text-sm font-semibold text-control-ink hover:bg-control-light/90"
-              >
-                Save
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
     </div>
   );
 }
