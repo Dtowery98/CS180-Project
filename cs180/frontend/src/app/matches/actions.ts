@@ -8,6 +8,7 @@ import type { Profile, SectionResult } from "@/services/types";
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"];
 const FIRST_HOUR = 8;
 const LAST_HOUR = 20;
+const SECTION_PAGE_SIZE = 1000;
 
 export type Match = {
     id: string;
@@ -55,19 +56,6 @@ export async function getFreeTimeMatches(): Promise<Match[]> {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return [];
 
-    const { data, error } = await supabase
-        .from("student_sections")
-        .select(`
-            student_id,
-            profiles ( full_name, avatar_url ),
-            sections ( course_code, meetings ( days, start_time, end_time ) )
-        `);
-
-    if (error) {
-        console.error("getFreeTimeMatches error:", error);
-        return [];
-    }
-
     // Group rows by student: id -> { name, photo, meetings, courses }
     const students = new Map<string, {
         name: string;
@@ -76,16 +64,38 @@ export async function getFreeTimeMatches(): Promise<Match[]> {
         courses: Set<string>;                                   // NEW
     }>();
 
-    for (const row of data as unknown as Row[]) {
-        const entry = students.get(row.student_id) ?? {
-            name: row.profiles?.full_name ?? "Unknown",
-            avatarUrl: row.profiles?.avatar_url ?? null,         // NEW
-            meetings: [],
-            courses: new Set<string>(),                          // NEW
-        };
-        entry.meetings.push(...(row.sections?.meetings ?? []));
-        if (row.sections?.course_code) entry.courses.add(row.sections.course_code);   // NEW
-        students.set(row.student_id, entry);
+    let offset = 0;
+    while (true) {
+        const { data, error } = await supabase
+            .from("student_sections")
+            .select(`
+                student_id,
+                profiles ( full_name, avatar_url ),
+                sections ( course_code, meetings ( days, start_time, end_time ) )
+            `)
+            .order("student_id")
+            .order("term_code")
+            .order("crn")
+            .range(offset, offset + SECTION_PAGE_SIZE - 1);
+
+        if (error) {
+            console.error("getFreeTimeMatches error:", error);
+            return [];
+        }
+        if (data.length === 0) break;
+
+        for (const row of data as unknown as Row[]) {
+            const entry = students.get(row.student_id) ?? {
+                name: row.profiles?.full_name ?? "Unknown",
+                avatarUrl: row.profiles?.avatar_url ?? null,
+                meetings: [],
+                courses: new Set<string>(),
+            };
+            entry.meetings.push(...(row.sections?.meetings ?? []));
+            if (row.sections?.course_code) entry.courses.add(row.sections.course_code);
+            students.set(row.student_id, entry);
+        }
+        offset += data.length;
     }
 
     const me = students.get(user.id);
@@ -118,7 +128,7 @@ export async function getFreeTimeMatches(): Promise<Match[]> {
         });
     }
 
-    return matches.sort((a, b) => b.sharedFreeHours - a.sharedFreeHours).slice(0, 10);
+    return matches.sort((a, b) => b.sharedFreeHours - a.sharedFreeHours);
 }
 
 // any student's saved classes (for showing a match's schedule on the calendar)

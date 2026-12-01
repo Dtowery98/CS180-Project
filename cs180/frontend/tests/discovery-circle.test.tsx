@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { animate } from "motion/react";
 import { useState } from "react";
 import DiscoveryCircle, { type CirclePerson } from "@/components/discovery/discoveryCircle";
@@ -9,10 +9,10 @@ jest.mock("motion/react", () => ({
     animate: jest.fn(() => ({ stop: jest.fn() })),
 }));
 
-const matches: CirclePerson[] = Array.from({ length: 10 }, (_, index) => ({
+const matches: CirclePerson[] = Array.from({ length: 17 }, (_, index) => ({
     id: String(index + 1),
     name: `Student ${index + 1}`,
-    avatarUrl: null,
+    avatarUrl: `/student-${index + 1}.png`,
     sharedCourses: [],
     sharedFreeHours: 1,
 }));
@@ -27,11 +27,10 @@ function portrait(student: number) {
 }
 
 test("renders each match once, including matches beyond the first six", () => {
-    render(<CircleWithSelection people={matches} />);
+    render(<CircleWithSelection people={matches.slice(0, 10)} />);
 
     const region = screen.getByRole("region", { name: "Your Circle portraits" });
     expect(region.querySelectorAll("button")).toHaveLength(10);
-    expect(region.querySelectorAll(".bg-field[aria-hidden='true']")).toHaveLength(2);
     expect(portrait(10)).toBeInTheDocument();
 });
 
@@ -50,14 +49,53 @@ test("animates the portrait swap only in the selected group", () => {
     expect(portrait(2)).toHaveAttribute("aria-pressed", "false");
 });
 
-test("fills empty portrait spots with decorative circles", () => {
+test("leaves gaps open when there are no earlier groups to reuse", () => {
     const { rerender } = render(<CircleWithSelection people={[]} />);
     const region = screen.getByRole("region", { name: "Your Circle portraits" });
     expect(region.querySelectorAll("button")).toHaveLength(0);
-    expect(region.querySelectorAll(".bg-field[aria-hidden='true']")).toHaveLength(6);
+    expect(region.querySelectorAll("img")).toHaveLength(0);
 
     rerender(<CircleWithSelection people={matches.slice(0, 3)} />);
     expect(region.querySelectorAll("button")).toHaveLength(3);
-    expect(region.querySelectorAll(".bg-field[aria-hidden='true']")).toHaveLength(3);
+    expect(region.querySelectorAll("img[aria-hidden='true']")).toHaveLength(0);
     expect(portrait(1)).toHaveAttribute("aria-pressed", "true");
+});
+
+test.each([13, 14, 15, 16, 17])("fills all gaps from viewed groups when there are %i matches", (matchCount) => {
+    const originalObserver = window.IntersectionObserver;
+    let notify: (entries: Pick<IntersectionObserverEntry, "target" | "intersectionRatio">[]) => void;
+    const disconnect = jest.fn();
+    const mockObserver = jest.fn((callback: typeof notify) => {
+        notify = callback;
+        return { observe: jest.fn(), disconnect };
+    });
+    window.IntersectionObserver = mockObserver as unknown as typeof IntersectionObserver;
+
+    try {
+        render(<CircleWithSelection people={matches.slice(0, matchCount)} />);
+        const region = screen.getByRole("region", { name: "Your Circle portraits" });
+        const [firstGroup, skippedGroup, finalGroup] = region.children;
+        const fillerImages = () => [...finalGroup.querySelectorAll<HTMLImageElement>("img[aria-hidden='true']")];
+        const earlierPhotos = [...firstGroup.querySelectorAll<HTMLImageElement>("button img")].map((image) => image.src);
+
+        act(() => notify([
+            { target: firstGroup, intersectionRatio: 1 },
+            { target: skippedGroup, intersectionRatio: 0.1 },
+        ]));
+        expect(fillerImages()).toHaveLength(0);
+        act(() => notify([{ target: finalGroup, intersectionRatio: 1 }]));
+
+        const reusedPhotos = fillerImages().map((image) => image.src);
+        expect(reusedPhotos).toHaveLength(18 - matchCount);
+        expect(new Set(reusedPhotos).size).toBe(18 - matchCount);
+        expect(earlierPhotos).toEqual(expect.arrayContaining(reusedPhotos));
+        expect(region.querySelectorAll("button")).toHaveLength(matchCount);
+
+        fireEvent.click(portrait(2));
+        expect(fillerImages().map((image) => image.src)).toEqual(reusedPhotos);
+        expect(animate).toHaveBeenCalledTimes(2);
+        expect(disconnect).toHaveBeenCalled();
+    } finally {
+        window.IntersectionObserver = originalObserver;
+    }
 });

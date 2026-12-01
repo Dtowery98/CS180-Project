@@ -1,10 +1,10 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import NumberFlow from "@number-flow/react";
 import { useReducedMotion } from "motion/react";
 import ChatBubble from "../ui/chatBubble";
-import DiscoveryPortrait, { createPortraitMotion, EmptyPortraitSpot, type PortraitSpot } from "./discoveryPortrait";
+import DiscoveryPortrait, { createPortraitMotion, DecorativePortrait, type PortraitSpot } from "./discoveryPortrait";
 
 // One person shown in the circle
 export type CirclePerson = {
@@ -71,9 +71,10 @@ function arrange(previous: Placement[], visible: Map<string, CirclePerson>, feat
 
 type CirclePatternProps = CircleProps & {
     reducedMotion: boolean;
+    decorativeImages: string[];
 };
 
-function CirclePattern({ people, selectedId, onSelect, reducedMotion }: CirclePatternProps) {
+function CirclePattern({ people, selectedId, onSelect, reducedMotion, decorativeImages }: CirclePatternProps) {
     const [hoveredId, setHoveredId] = useState<string | null>(null);
     const [focusedId, setFocusedId] = useState<string | null>(null);
     const [movingPortraits, setMovingPortraits] = useState(0);
@@ -89,11 +90,12 @@ function CirclePattern({ people, selectedId, onSelect, reducedMotion }: CirclePa
         setPlacements(arrange(placements, visible, featuredId));
     }
     const showBubble = movingPortraits === 0 && selected && (hoveredId === selected.id || focusedId === selected.id);
+    const emptySlots = FILL_ORDER.filter((slot) => !placements.some((placement) => placement.slot === slot));
 
     return (
         <div className="relative h-full w-full [container-type:size]">
-            {circleSpots.map((spot, slot) => (
-                placements.some((placement) => placement.slot === slot) ? null : <EmptyPortraitSpot key={slot} spot={spot} />
+            {emptySlots.slice(0, decorativeImages.length).map((slot, index) => (
+                <DecorativePortrait key={slot} spot={circleSpots[slot]} image={decorativeImages[index]} />
             ))}
             {placements.map((placement) => {
                 const person = visible.get(placement.id);
@@ -139,15 +141,61 @@ export default function DiscoveryCircle({ people, selectedId, onSelect }: Circle
     const reducedMotion = Boolean(useReducedMotion());
     const uniquePeople = [...new Map(people.map((person) => [person.id, person])).values()];
     const activeId = uniquePeople.find((person) => person.id === selectedId)?.id ?? uniquePeople[0]?.id ?? null;
+    const scrollRef = useRef<HTMLDivElement>(null);
+    const [decorations, setDecorations] = useState<{ lastId: string; gapCount: number; images: string[] }>();
+    const groupSize = circleSpots.length;
+    const finalGroupSize = uniquePeople.length % groupSize;
+    const gapCount = finalGroupSize ? groupSize - finalGroupSize : 0;
+    const lastId = uniquePeople.length > groupSize && gapCount ? uniquePeople.at(-1)?.id : undefined;
+
+    useEffect(() => {
+        const scroller = scrollRef.current;
+        const finalGroup = scroller?.lastElementChild;
+        if (!scroller || !finalGroup || lastId === undefined || typeof IntersectionObserver === "undefined") return;
+
+        const viewedGroups = new Set<Element>();
+        let finalGroupVisible = false;
+        const visibleThreshold = 0.5;
+        const observer = new IntersectionObserver((entries) => {
+            for (const { target, intersectionRatio } of entries) {
+                const isVisible = intersectionRatio >= visibleThreshold;
+                if (target === finalGroup) finalGroupVisible = isVisible;
+                else if (isVisible) viewedGroups.add(target);
+            }
+            if (!finalGroupVisible || viewedGroups.size === 0) return;
+
+            // Use the displayed photos, including the fallback art for profiles without an upload.
+            const available = [...viewedGroups].flatMap((group) => (
+                Array.from(group.querySelectorAll<HTMLImageElement>("button img"), (image) => image.src)
+            ));
+            const images: string[] = [];
+            while (available.length > 0 && images.length < gapCount) {
+                const index = Math.floor(Math.random() * available.length);
+                images.push(available.splice(index, 1)[0]);
+            }
+
+            setDecorations({ lastId, gapCount, images });
+            observer.disconnect();
+        }, { root: scroller, threshold: visibleThreshold });
+
+        for (const group of scroller.children) observer.observe(group);
+        return () => observer.disconnect();
+    }, [lastId, gapCount]);
+
+    const decorativeImages = decorations && decorations.lastId === lastId && decorations.gapCount === gapCount
+        ? decorations.images
+        : [];
     const groups = [];
-    for (let offset = 0; offset < Math.max(1, uniquePeople.length); offset += circleSpots.length) {
+    for (let offset = 0; offset < uniquePeople.length; offset += groupSize) {
+        const isFinalGroup = offset + groupSize >= uniquePeople.length;
         groups.push(
             <CirclePattern
                 key={offset}
-                people={uniquePeople.slice(offset, offset + circleSpots.length)}
+                people={uniquePeople.slice(offset, offset + groupSize)}
                 selectedId={activeId}
                 onSelect={onSelect}
                 reducedMotion={reducedMotion}
+                decorativeImages={isFinalGroup ? decorativeImages : []}
             />
         );
     }
@@ -158,6 +206,7 @@ export default function DiscoveryCircle({ people, selectedId, onSelect }: Circle
                 <div className="flex min-h-0 flex-1 items-start justify-center [container-type:size]">
                     <div className="@container relative aspect-[471/555] w-[min(100%,84.86cqh)] overflow-hidden rounded-[min(50px,8cqh)] bg-circle-surface">
                         <div
+                            ref={scrollRef}
                             role="region"
                             aria-label="Your Circle portraits"
                             tabIndex={0}

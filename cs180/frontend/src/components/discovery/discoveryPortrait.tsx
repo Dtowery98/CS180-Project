@@ -10,11 +10,14 @@ function getPortraitWidth(spot: PortraitSpot) {
     return spot.big ? largeWidth : smallWidth;
 }
 
-export function EmptyPortraitSpot({ spot }: { spot: PortraitSpot }) {
+export function DecorativePortrait({ spot, image }: { spot: PortraitSpot; image: string }) {
     return (
-        <div
+        <img
             aria-hidden="true"
-            className="pointer-events-none absolute aspect-square rounded-full bg-field"
+            src={image}
+            alt=""
+            draggable={false}
+            className="pointer-events-none absolute aspect-square rounded-full object-cover"
             style={{ left: `${spot.left}%`, top: `${spot.top}%`, width: `${getPortraitWidth(spot)}%` }}
         />
     );
