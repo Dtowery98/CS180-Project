@@ -12,6 +12,43 @@ export const SCHEDULE_EVENT_COLORS = [
 
 export const sectionKey = (section: SectionResult) => `${section.term_code}-${section.crn}`;
 
+export function sectionType(section: SectionResult) {
+  const type = section.class_type?.trim();
+  switch (type?.toLowerCase()) {
+    case "lec":
+    case "lecture":
+      return "Lecture";
+    case "dis":
+    case "discussion":
+      return "Discussion";
+    case "lab":
+    case "laboratory":
+      return "Lab";
+    default:
+      return type || "Section";
+  }
+}
+
+export function linkedSections(lecture: SectionResult, sections: SectionResult[]) {
+  const course = sections.filter((section) =>
+    section.term_code === lecture.term_code &&
+    section.course_code === lecture.course_code
+  );
+  const onlyLecture = course.filter((section) => sectionType(section) === "Lecture").length === 1;
+  const lectureLink = lecture.link_identifier?.trim().toUpperCase();
+  const lectureGroup = lectureLink?.match(/^L(\d+)$/)?.[1];
+  return course.filter((section) => {
+    const type = sectionType(section);
+    if (type !== "Discussion" && type !== "Lab") return false;
+    const sectionLink = section.link_identifier?.trim().toUpperCase();
+    if (!lectureLink || !sectionLink) return onlyLecture;
+
+    // The catalog uses an activity prefix and a shared group number, e.g. L1, D1, B1.
+    const sectionGroup = sectionLink.match(type === "Discussion" ? /^D(\d+)$/ : /^B(\d+)$/)?.[1];
+    return lectureLink === sectionLink || (lectureGroup !== undefined && lectureGroup === sectionGroup);
+  });
+}
+
 // "09:30:00" -> 9.5
 function toHours(time: string): number {
   const [h, m] = time.split(":").map(Number);

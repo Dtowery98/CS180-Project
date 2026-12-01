@@ -2,6 +2,7 @@
 
 import { createAuthProvider, createDatabase } from "@/services/providers";
 import type { SectionResult } from "@/services/types";
+import { linkedSections, sectionType } from "@/utils/schedule";
 
 type ActionResult = {
     error?: string;
@@ -44,7 +45,7 @@ export async function addSection(
 export async function removeSection(
     termCode: string,
     crn: string
-): Promise<ActionResult> {
+): Promise<{ error: string } | { removedCrns: string[] }> {
 
     const auth = createAuthProvider();
 
@@ -57,9 +58,22 @@ export async function removeSection(
     try {
         const db = createDatabase();
 
-        await db.removeSection(user.id, termCode, crn);
+        const saved = await db.getMySections(user.id);
+        const section = saved.find((item) => item.term_code === termCode && item.crn === crn);
+        if (!section) return { removedCrns: [crn] };
 
-        return {};
+        const removedCrns = [crn];
+        if (sectionType(section) === "Lecture") {
+            const otherLectures = saved.filter((item) =>
+                item !== section && item.term_code === termCode &&
+                item.course_code === section.course_code && sectionType(item) === "Lecture"
+            );
+            const sharedSections = new Set(otherLectures.flatMap((lecture) => linkedSections(lecture, saved)));
+            const children = linkedSections(section, saved).filter((child) => !sharedSections.has(child));
+            removedCrns.push(...children.map((child) => child.crn));
+        }
+        await db.removeSections(user.id, termCode, removedCrns);
+        return { removedCrns };
     } catch (error) {
         console.error("removeSection error:", error);
 
