@@ -6,8 +6,25 @@ const largeWidth = 38.641;
 
 export type PortraitSpot = { left: number; top: number; placeholder: string; big?: boolean };
 
+function getPortraitWidth(spot: PortraitSpot) {
+    return spot.big ? largeWidth : smallWidth;
+}
+
+export function DecorativePortrait({ spot, image }: { spot: PortraitSpot; image: string }) {
+    return (
+        <img
+            aria-hidden="true"
+            src={image}
+            alt=""
+            draggable={false}
+            className="pointer-events-none absolute aspect-square rounded-full object-cover"
+            style={{ left: `${spot.left}%`, top: `${spot.top}%`, width: `${getPortraitWidth(spot)}%` }}
+        />
+    );
+}
+
 function getPose(spot: PortraitSpot) {
-    const width = spot.big ? largeWidth : smallWidth;
+    const width = getPortraitWidth(spot);
     return {
         x: spot.left + width / 2,
         // The circle pattern is taller than it is wide, but each portrait is square.
@@ -97,30 +114,27 @@ type DiscoveryPortraitProps = Pick<ComponentProps<"button">, "onClick" | "onPoin
     image: string;
     spot: PortraitSpot;
     values: PortraitMotion;
-    duplicate: boolean;
+    selected: boolean;
+    showRing: boolean;
     reducedMotion: boolean;
     onAnimationChange: AnimationChange;
 };
 
-export default function DiscoveryPortrait({ name, image, spot, values, duplicate, reducedMotion, onAnimationChange, ...events }: DiscoveryPortraitProps) {
+export default function DiscoveryPortrait({ name, image, spot, values, selected, showRing, reducedMotion, onAnimationChange, ...events }: DiscoveryPortraitProps) {
     const transform = useMotionTemplate`translate(calc(${values.x}cqw - ${smallWidth / 2}cqw), ${values.y}cqh) scale(${values.scale})`;
-    // The middle copy drives the shared Motion values used by all three copies.
-    useLayoutEffect(() => {
-        if (!duplicate) return animateToSpot(values, spot, reducedMotion, onAnimationChange);
-    }, [duplicate, reducedMotion, spot, values, onAnimationChange]);
+    useLayoutEffect(() => animateToSpot(values, spot, reducedMotion, onAnimationChange), [reducedMotion, spot, values, onAnimationChange]);
 
     return (
         <motion.button
             {...events}
             type="button"
-            tabIndex={duplicate ? -1 : 0}
             aria-label={`View ${name}'s schedule`}
-            aria-pressed={Boolean(spot.big)}
+            aria-pressed={selected}
             className="absolute left-0 top-0 aspect-square origin-top cursor-pointer rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
             style={{ transform, width: `${smallWidth}%`, zIndex: spot.big ? 2 : 1 }}
         >
             <img src={image} alt="" draggable={false} className="size-full rounded-full object-cover" />
-            <motion.span aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-full border-[max(1px,0.54cqw)] border-white" style={{ opacity: values.ring }} />
+            <motion.span aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-full border-[max(1px,0.54cqw)] border-white" style={{ opacity: values.ring, visibility: showRing ? "visible" : "hidden" }} />
         </motion.button>
     );
 }
