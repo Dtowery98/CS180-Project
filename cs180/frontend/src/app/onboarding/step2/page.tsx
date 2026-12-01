@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import Image from "next/image";
+import { getMyProfile } from "@/app/matches/actions";
 import Logo from "@/components/logo";
 import Button from "@/components/ui/button";
 import Calendar from "@/components/ui/calendar";
@@ -20,12 +21,17 @@ export default function OnboardingPage() {
   const [sections, setSections] = useState<SectionResult[]>([]);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
 
   useEffect(() => {
     getMySections()
       .then(setSections)
       .catch(() => setError("Couldn’t load your classes."))
       .finally(() => setBusy(false));
+
+    getMyProfile()
+      .then((profile) => setAvatarUrl(profile?.avatar_url ?? null))
+      .catch(() => setAvatarUrl(null));
   }, []);
 
   async function addSections(items: SectionResult[]) {
@@ -96,17 +102,24 @@ export default function OnboardingPage() {
         <div className={styles.headerControls}>
           <div className={styles.freeTimeGuide}>
             <div className={styles.freeTimeLabel}>
-              <strong>Mark your free time</strong>
+              <strong>Your free time</strong>
               <span className={styles.freeTimeBadge}>
                 <Image src={`${assets}/free-time.svg`} alt="" width={15} height={15} />
                 Free time
                 <span className={styles.pointer} aria-hidden="true">
                   <Image src={`${assets}/pointer.svg`} alt="" width={18} height={18} />
-                  <Image src={`${assets}/profile.png`} alt="" width={25} height={23} />
+                  <Image
+                    src={avatarUrl ?? "/Circular-visual-01.svg"}
+                    alt=""
+                    width={25}
+                    height={25}
+                    unoptimized
+                    className={styles.avatar}
+                  />
                 </span>
               </span>
             </div>
-            <p>Click any empty cell to mark it as free.</p>
+            <p>Empty cells show others when you’re free.</p>
           </div>
           <div className={styles.search}>
             <ClassSearch
