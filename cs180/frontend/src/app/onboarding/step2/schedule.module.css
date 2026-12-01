@@ -83,7 +83,7 @@
 }
 
 .classSearch { width: 100%; font-size: 15px; }
-.classSearch:global(.ant-select-outlined):is(:hover, :focus-within) {
+.classSearch:global(.ant-select-outlined):not(:global(.ant-select-status-error)):is(:hover, :focus-within) {
   border-color: var(--dropdown-border);
 }
 .classSearch :global(.ant-select-prefix) { margin-inline-end: 12px; }
