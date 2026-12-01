@@ -2,10 +2,10 @@
 
 import { ConfigProvider, TreeSelect, theme } from "antd";
 import type { TreeSelectProps } from "antd";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { searchSections } from "@/app/onboarding/step2/actions";
 import type { SectionResult } from "@/services/types";
-import { linkedSections, sectionKey, sectionType } from "@/utils/schedule";
+import { hasScheduleConflict, linkedSections, sectionKey, sectionType } from "@/utils/schedule";
 import styles from "@/app/onboarding/step2/schedule.module.css";
 
 const { SHOW_PARENT } = TreeSelect;
@@ -30,6 +30,8 @@ export default function ClassSearch({ saved, busy, onAdd, onRemove }: ClassSearc
   const [pending, setPending] = useState<SectionResult[]>([]);
   const [expanded, setExpanded] = useState<string[]>([]);
   const [open, setOpen] = useState(false);
+  const [timeConflict, setTimeConflict] = useState(false);
+  const conflictId = useId();
   const searchTerm = query.trim();
 
   useEffect(() => {
@@ -117,17 +119,12 @@ export default function ClassSearch({ saved, busy, onAdd, onRemove }: ClassSearc
 
     // A saved lecture can be half-checked if only some of its child options are selected.
     if (!change.checked || (!childKey && savedSection)) {
+      setTimeConflict(false);
       if (isPending) setPending(child ? pending.filter((item) => item !== child) : []);
       if (savedSection) await onRemove(savedSection);
       return;
     }
 
-    if (!children.length) {
-      if (await onAdd([section])) setQuery("");
-      return;
-    }
-
-    setExpanded((keys) => keys.includes(key) ? keys : [...keys, key]);
     const existing = isPending ? chosen : [];
     const types = new Set(children.map(sectionType));
     const selected = [...types].flatMap((type) => {
@@ -139,11 +136,19 @@ export default function ClassSearch({ saved, busy, onAdd, onRemove }: ClassSearc
       return choice ? [choice] : [];
     });
     const bundle = [section, ...selected];
+    if (hasScheduleConflict(saved, bundle)) {
+      setTimeConflict(true);
+      setOpen(false);
+      return;
+    }
+
+    setTimeConflict(false);
+    if (children.length) setExpanded((keys) => keys.includes(key) ? keys : [...keys, key]);
     if (selected.length === types.size) {
       if (await onAdd(bundle)) {
         setPending([]);
         setQuery("");
-      } else {
+      } else if (children.length) {
         setPending(bundle);
       }
     } else {
@@ -190,6 +195,9 @@ export default function ClassSearch({ saved, busy, onAdd, onRemove }: ClassSearc
       <TreeSelect<string[]>
         {...tProps}
         aria-label="Search classes"
+        aria-describedby={timeConflict ? conflictId : undefined}
+        aria-invalid={timeConflict || undefined}
+        status={timeConflict ? "error" : undefined}
         className={styles.classSearch}
         classNames={{ popup: { root: styles.searchPopup } }}
         prefix={<span className={styles.searchIcon} aria-hidden="true" />}
@@ -205,6 +213,7 @@ export default function ClassSearch({ saved, busy, onAdd, onRemove }: ClassSearc
           searchValue: query,
           onSearch: (value) => {
             setQuery(value);
+            setTimeConflict(false);
             setOpen(Boolean(value.trim()));
             if (!value.trim()) setPending([]);
           },
@@ -222,6 +231,7 @@ export default function ClassSearch({ saved, busy, onAdd, onRemove }: ClassSearc
         notFoundContent={!result ? "Searching…" : result.error ? "Couldn’t load classes" : "No classes found"}
         virtual={false}
       />
+      {timeConflict && <p id={conflictId} className={styles.error} role="alert">Time conflict</p>}
     </ConfigProvider>
   );
 }

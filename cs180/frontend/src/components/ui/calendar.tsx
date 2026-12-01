@@ -45,6 +45,7 @@ const FOCUS_END = 20;    // 8 PM
 const SCHEDULE_START = 9;
 const SCHEDULE_END = 21;
 const SCHEDULE_ROW_HEIGHT = 54;
+const MIN_EVENT_HEIGHT = 18;
 const SCHEDULE_HOURS = Array.from({ length: SCHEDULE_END - SCHEDULE_START }, (_, index) => SCHEDULE_START + index);
 const assets = "/onboarding/schedule";
 
@@ -60,6 +61,48 @@ function formatRange(start: number, end: number): string {
   const startLabel = formatHour(start);
   const endLabel = formatHour(end);
   return `${startLabel.slice(-2) === endLabel.slice(-2) ? startLabel.slice(0, -3) : startLabel}–${endLabel}`;
+}
+
+function layoutDayEvents(events: CalendarEvent[], day: Day, rowHeight: number, inset: number) {
+  const sorted = events.filter((event) => event.day === day).sort((a, b) => a.start - b.start || b.end - a.end);
+  const groups: { entries: { event: CalendarEvent; lane: number }[]; laneEnds: number[] }[] = [];
+  let group: (typeof groups)[number] | undefined;
+  let groupEnd = -Infinity;
+
+  for (const event of sorted) {
+    if (!group || event.start >= groupEnd) {
+      group = { entries: [], laneEnds: [] };
+      groups.push(group);
+    }
+
+    // A short class can still collide because its block has a minimum height.
+    const end = Math.max(event.end, event.start + MIN_EVENT_HEIGHT / rowHeight);
+    const availableLane = group.laneEnds.findIndex((laneEnd) => laneEnd <= event.start);
+    const lane = availableLane === -1 ? group.laneEnds.length : availableLane;
+    group.laneEnds[lane] = end;
+    group.entries.push({ event, lane });
+    groupEnd = Math.max(groupEnd, end);
+  }
+
+  return groups.flatMap(({ entries, laneEnds }) => {
+    const laneCount = laneEnds.length;
+    const gap = `min(2px, ${5 / laneCount}%)`;
+    const laneInset = (lanes: number) => lanes === 0
+      ? `${inset}px`
+      : `calc(${inset}px + (100% - ${2 * inset}px) * ${lanes / laneCount} + ${gap})`;
+
+    return entries.map(({ event, lane }) => ({
+      event,
+      position: {
+        insetInlineStart: laneInset(lane),
+        insetInlineEnd: laneInset(laneCount - lane - 1),
+      },
+    }));
+  });
+}
+
+function eventLabel(event: CalendarEvent) {
+  return [event.title, formatRange(event.start, event.end), event.location].filter(Boolean).join("\n");
 }
 
 // ---- Component --------------------------------------------------------
@@ -191,11 +234,16 @@ export default function Calendar({ initialEvents = [], extraEvents = [], fillHei
                       />
                     );
                   })}
-                  {allEvents.filter((event) => event.day === day).map((event) => (
+                  {layoutDayEvents(allEvents, day, SCHEDULE_ROW_HEIGHT, 6).map(({ event, position }) => (
                     <div
                       key={event.id}
                       className={`${styles.classBlock} ${event.color}`}
-                      style={{ top: (event.start - scheduleStart) * SCHEDULE_ROW_HEIGHT + 2, height: Math.max(18, (event.end - event.start) * SCHEDULE_ROW_HEIGHT - 4) }}
+                      title={eventLabel(event)}
+                      style={{
+                        ...position,
+                        top: (event.start - scheduleStart) * SCHEDULE_ROW_HEIGHT + 2,
+                        height: Math.max(MIN_EVENT_HEIGHT, (event.end - event.start) * SCHEDULE_ROW_HEIGHT - 4),
+                      }}
                     >
                       <strong>{event.title}</strong>
                       <div>{formatHour(event.start)}–{formatHour(event.end)}</div>
@@ -385,22 +433,23 @@ export default function Calendar({ initialEvents = [], extraEvents = [], fillHei
               ))}
 
               {/* Layer 2: events, positioned over the slots they cover */}
-              {allEvents
-                .filter((ev) => ev.day === day)
-                .map((ev) => (
+              {layoutDayEvents(allEvents, day, ROW_HEIGHT, 4)
+                .map(({ event: ev, position }) => (
                   <div
                     key={ev.id}
-                    className={`absolute inset-x-1 overflow-hidden rounded-md px-2 py-1 text-xs leading-tight ${ev.color}`}
+                    className={`absolute overflow-hidden rounded-md px-2 py-1 text-xs leading-tight ${ev.color}`}
+                    title={eventLabel(ev)}
                     style={{
+                      ...position,
                       top: (ev.start - firstHour) * ROW_HEIGHT + 4,
-                      height: (ev.end - ev.start) * ROW_HEIGHT - 8,
+                      height: Math.max(MIN_EVENT_HEIGHT, (ev.end - ev.start) * ROW_HEIGHT - 8),
                     }}
                   >
-                    <div className="font-bold">{ev.title}</div>
-                    <div>
+                    <div className="truncate font-bold">{ev.title}</div>
+                    <div className="truncate">
                       {formatHour(ev.start)}–{formatHour(ev.end)}
                     </div>
-                    {ev.location && <div>{ev.location}</div>}
+                    {ev.location && <div className="truncate">{ev.location}</div>}
                   </div>
                 ))}
             </div>

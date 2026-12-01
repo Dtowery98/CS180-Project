@@ -74,3 +74,23 @@ export function sectionsToEvents(sections: SectionResult[], colorOffset = 0): Ca
     })
   );
 }
+
+export function hasScheduleConflict(saved: SectionResult[], incoming: SectionResult[]): boolean {
+  const accepted = sectionsToEvents(saved);
+  const acceptedKeys = new Set(saved.map(sectionKey));
+
+  for (const section of incoming) {
+    const key = sectionKey(section);
+    if (acceptedKeys.has(key)) continue;
+
+    const events = sectionsToEvents([section]);
+    if (events.some((event) => accepted.some((other) =>
+      event.day === other.day && event.start < other.end && other.start < event.end
+    ))) return true;
+
+    accepted.push(...events);
+    acceptedKeys.add(key);
+  }
+
+  return false;
+}
