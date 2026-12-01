@@ -6,25 +6,8 @@ const largeWidth = 38.641;
 
 export type PortraitSpot = { left: number; top: number; placeholder: string; big?: boolean };
 
-function getPortraitWidth(spot: PortraitSpot) {
-    return spot.big ? largeWidth : smallWidth;
-}
-
-export function DecorativePortrait({ spot, image }: { spot: PortraitSpot; image: string }) {
-    return (
-        <img
-            aria-hidden="true"
-            src={image}
-            alt=""
-            draggable={false}
-            className="pointer-events-none absolute aspect-square rounded-full object-cover"
-            style={{ left: `${spot.left}%`, top: `${spot.top}%`, width: `${getPortraitWidth(spot)}%` }}
-        />
-    );
-}
-
 function getPose(spot: PortraitSpot) {
-    const width = getPortraitWidth(spot);
+    const width = spot.big ? largeWidth : smallWidth;
     return {
         x: spot.left + width / 2,
         // The circle pattern is taller than it is wide, but each portrait is square.
@@ -110,6 +93,7 @@ function animateToSpot(values: PortraitMotion, spot: PortraitSpot, reducedMotion
 }
 
 type DiscoveryPortraitProps = Pick<ComponentProps<"button">, "onClick" | "onPointerEnter" | "onPointerLeave" | "onFocus" | "onBlur"> & {
+    profileId: string;
     name: string;
     image: string;
     spot: PortraitSpot;
@@ -120,7 +104,7 @@ type DiscoveryPortraitProps = Pick<ComponentProps<"button">, "onClick" | "onPoin
     onAnimationChange: AnimationChange;
 };
 
-export default function DiscoveryPortrait({ name, image, spot, values, selected, showRing, reducedMotion, onAnimationChange, ...events }: DiscoveryPortraitProps) {
+export default function DiscoveryPortrait({ profileId, name, image, spot, values, selected, showRing, reducedMotion, onAnimationChange, ...events }: DiscoveryPortraitProps) {
     const transform = useMotionTemplate`translate(calc(${values.x}cqw - ${smallWidth / 2}cqw), ${values.y}cqh) scale(${values.scale})`;
     useLayoutEffect(() => animateToSpot(values, spot, reducedMotion, onAnimationChange), [reducedMotion, spot, values, onAnimationChange]);
 
@@ -128,6 +112,7 @@ export default function DiscoveryPortrait({ name, image, spot, values, selected,
         <motion.button
             {...events}
             type="button"
+            data-profile-id={profileId}
             aria-label={`View ${name}'s schedule`}
             aria-pressed={selected}
             className="absolute left-0 top-0 aspect-square origin-top cursor-pointer rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
