@@ -1,0 +1,112 @@
+import { useLayoutEffect, type ComponentProps } from "react";
+import { animate, motion, motionValue, useMotionTemplate } from "motion/react";
+
+const smallWidth = 24.416;
+const largeWidth = 38.641;
+
+export type PortraitSpot = { left: number; top: number; placeholder: string; big?: boolean };
+
+function getPose(spot: PortraitSpot) {
+    const width = spot.big ? largeWidth : smallWidth;
+    return {
+        x: spot.left + width / 2,
+        // The circle pattern is taller than it is wide, but each portrait is square.
+        y: spot.top,
+        scale: width / smallWidth,
+        ring: spot.big ? 1 : 0,
+    };
+}
+
+export function createPortraitMotion(spot: PortraitSpot) {
+    const pose = getPose(spot);
+    return {
+        x: motionValue(pose.x),
+        y: motionValue(pose.y),
+        scale: motionValue(pose.scale),
+        ring: motionValue(pose.ring),
+    };
+}
+
+type PortraitMotion = ReturnType<typeof createPortraitMotion>;
+
+function mix(from: number, to: number, progress: number) {
+    return from + (to - from) * progress;
+}
+
+function animateToSpot(values: PortraitMotion, spot: PortraitSpot, reducedMotion: boolean) {
+    const target = getPose(spot);
+    const start = { x: values.x.get(), y: values.y.get(), scale: values.scale.get(), ring: values.ring.get() };
+    function update(x: number, y: number, scale: number, ring: number) {
+        values.x.set(x);
+        values.y.set(y);
+        values.scale.set(scale);
+        values.ring.set(ring);
+    }
+
+    if (reducedMotion) {
+        update(target.x, target.y, target.scale, target.ring);
+        return;
+    }
+    if (start.x === target.x && start.y === target.y && start.scale === target.scale && start.ring === target.ring) return;
+
+    // Put the two control points on opposite sides of the chord between the
+    // portraits. Pick the outer side relative to the middle of the circle.
+    const dx = target.x - start.x;
+    const dy = target.y - start.y;
+    const distance = Math.hypot(dx, dy);
+    const middleX = (start.x + target.x) / 2;
+    const middleY = (start.y + target.y) / 2;
+    const outward = Math.sign(-dy * (middleX - 47) + dx * (middleY - 36)) || Math.sign(dx || dy);
+    const lane = (spot.big ? -1 : 1) * outward * Math.min(32, distance * 0.65) / (distance || 1);
+    const halfWidth = smallWidth * (start.scale + target.scale) / 4;
+    const controlX = Math.max(halfWidth, Math.min(100 - halfWidth, middleX - dy * lane));
+    const controlY = Math.max(1, Math.min(70, middleY + dx * lane));
+
+    const playback = animate(0, 1, {
+        duration: 0.7,
+        ease: [0.45, 0, 0.2, 1],
+        onUpdate: (progress) => {
+            const remaining = 1 - progress;
+            const curve = 2 * remaining * progress;
+            update(
+                remaining ** 2 * start.x + curve * controlX + progress ** 2 * target.x,
+                remaining ** 2 * start.y + curve * controlY + progress ** 2 * target.y,
+                mix(start.scale, target.scale, progress),
+                mix(start.ring, target.ring, progress),
+            );
+        },
+    });
+    return () => playback.stop();
+}
+
+type DiscoveryPortraitProps = Pick<ComponentProps<"button">, "onClick" | "onPointerEnter" | "onPointerLeave" | "onFocus" | "onBlur"> & {
+    name: string;
+    image: string;
+    spot: PortraitSpot;
+    values: PortraitMotion;
+    duplicate: boolean;
+    reducedMotion: boolean;
+};
+
+export default function DiscoveryPortrait({ name, image, spot, values, duplicate, reducedMotion, ...events }: DiscoveryPortraitProps) {
+    const transform = useMotionTemplate`translate(calc(${values.x}cqw - ${smallWidth / 2}cqw), ${values.y}cqh) scale(${values.scale})`;
+    // The middle copy drives the shared Motion values used by all three copies.
+    useLayoutEffect(() => {
+        if (!duplicate) return animateToSpot(values, spot, reducedMotion);
+    }, [duplicate, reducedMotion, spot, values]);
+
+    return (
+        <motion.button
+            {...events}
+            type="button"
+            tabIndex={duplicate ? -1 : 0}
+            aria-label={`View ${name}'s schedule`}
+            aria-pressed={Boolean(spot.big)}
+            className="absolute left-0 top-0 aspect-square origin-top cursor-pointer rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            style={{ transform, width: `${smallWidth}%`, zIndex: spot.big ? 2 : 1 }}
+        >
+            <img src={image} alt="" draggable={false} className="size-full rounded-full object-cover" />
+            <motion.span aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-full border-[max(1px,0.54cqw)] border-white" style={{ opacity: values.ring }} />
+        </motion.button>
+    );
+}
