@@ -131,7 +131,6 @@
 
 .classBlock, .freeBlock {
   position: absolute;
-  inset-inline: 6px;
   overflow: hidden;
   padding: 3px 9px;
   border-radius: 6px;
@@ -141,9 +140,11 @@
 }
 
 .classBlock strong, .freeBlock strong { display: block; padding-right: 13px; font-size: 13.5px; font-weight: 700; }
+.classBlock > :is(strong, div) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .removeClass { position: absolute; top: 3px; right: 4px; cursor: pointer; }
 
 .freeBlock {
+  inset-inline: 6px;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
