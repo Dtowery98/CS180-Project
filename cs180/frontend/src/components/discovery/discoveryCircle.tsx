@@ -1,6 +1,7 @@
 "use client";
 
-import { useLayoutEffect, useRef, type PointerEvent } from "react";
+import { useLayoutEffect, useRef, useState, type PointerEvent } from "react";
+import NumberFlow from "@number-flow/react";
 import { useSpring } from "motion/react";
 import ChatBubble from "../ui/chatBubble";
 
@@ -44,17 +45,12 @@ function arrange(people: CirclePerson[], selectedId: string | null): (CirclePers
     return spots;
 }
 
-// What the bubble says about the selected person
-function bubbleText(person: CirclePerson) {
-    if (person.sharedCourses.length > 0) {
-        return `${person.sharedCourses.slice(0, 2).join(" + ")} together :)`;
-    }
-    return `${person.sharedFreeHours} free hours together :)`;
-}
-
 function CirclePattern({ people, selectedId, onSelect, duplicate = false }: CircleProps & { duplicate?: boolean }) {
+    const [hoveredId, setHoveredId] = useState<string | null>(null);
+    const [focusedId, setFocusedId] = useState<string | null>(null);
     const spots = arrange(people, selectedId);
     const selected = spots[2];
+    const showBubble = selected !== null && (hoveredId === selected.id || focusedId === selected.id);
 
     return (
         <div aria-hidden={duplicate || undefined} className="@container relative h-full w-full">
@@ -67,8 +63,14 @@ function CirclePattern({ people, selectedId, onSelect, duplicate = false }: Circ
                         type="button"
                         tabIndex={duplicate ? -1 : 0}
                         onClick={() => onSelect(person.id)}
+                        onPointerEnter={() => setHoveredId(person.id)}
+                        onPointerLeave={() => setHoveredId(null)}
+                        onFocus={(event) => {
+                            if (event.currentTarget.matches(":focus-visible")) setFocusedId(person.id);
+                        }}
+                        onBlur={() => setFocusedId(null)}
                         aria-label={`View ${person.name}'s schedule`}
-                        className={`absolute aspect-square cursor-pointer overflow-hidden rounded-full${spot.big ? " peer border-[max(2px,0.85cqw)] border-white" : ""}`}
+                        className={`absolute aspect-square cursor-pointer overflow-hidden rounded-full${spot.big ? " border-[max(2px,0.85cqw)] border-white" : ""}`}
                         style={{ left: spot.left, top: spot.top, width: spot.big ? "38.641%" : "24.416%" }}
                     >
                         <img
@@ -80,8 +82,14 @@ function CirclePattern({ people, selectedId, onSelect, duplicate = false }: Circ
                 );
             })}
             {selected && (
-                <ChatBubble className="pointer-events-none absolute left-[0.64%] top-[30.63%] z-10 hidden w-[51.9%] peer-hover:block">
-                    {bubbleText(selected)}
+                <ChatBubble className={`pointer-events-none absolute left-[0.64%] top-[30.63%] z-10 w-[51.9%] ${showBubble ? "" : "invisible"}`}>
+                    {selected.sharedCourses.length > 0 && (
+                        <p className="text-[0.875em]">{selected.sharedCourses.slice(0, 2).join(" + ")} together :)</p>
+                    )}
+                    <p className="whitespace-nowrap">
+                        <NumberFlow value={showBubble ? selected.sharedFreeHours : 0} className="font-semibold tabular-nums" />
+                        {selected.sharedFreeHours === 1 ? " shared free hour" : " shared free hours"}
+                    </p>
                 </ChatBubble>
             )}
         </div>
