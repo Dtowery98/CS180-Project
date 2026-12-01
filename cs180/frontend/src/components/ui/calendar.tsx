@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import Image from "next/image";
 import Lenis from "lenis";
 import styles from "@/app/onboarding/step2/schedule.module.css";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 // ---- Types ------------------------------------------------------------
 type Day = "Mon" | "Tue" | "Wed" | "Thu" | "Fri";
@@ -93,8 +94,38 @@ function layoutDayEvents(events: CalendarEvent[], day: Day, rowHeight: number, i
   });
 }
 
-function eventLabel(event: CalendarEvent) {
-  return [event.title, formatRange(event.start, event.end), event.location].filter(Boolean).join("\n");
+function CalendarEventBlock({ event, position, top, height }: {
+  event: CalendarEvent;
+  position: CSSProperties;
+  top: number;
+  height: number;
+}) {
+  const time = formatRange(event.start, event.end);
+
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={<div tabIndex={0} role="group" aria-label={event.title} />}
+        className={`${styles.classBlock} ${event.color}`}
+        style={{ ...position, top, height }}
+      >
+        <strong className={event.onRemove ? styles.removableTitle : undefined}>{event.title}</strong>
+        {/* The block has 1px of top padding, a 15px title and 13px detail rows. */}
+        {height >= 29 && <div>{time}</div>}
+        {height >= 42 && event.location && <div>{event.location}</div>}
+        {event.onRemove && (
+          <button type="button" className={styles.removeClass} aria-label={`Remove ${event.title}`} onClick={event.onRemove}>
+            <Image src={`${assets}/class-close.svg`} alt="" width={13} height={13} />
+          </button>
+        )}
+      </TooltipTrigger>
+      <TooltipContent className="block wrap-anywhere">
+        <div className="font-semibold">{event.title}</div>
+        <div>{time}</div>
+        {event.location && <div>{event.location}</div>}
+      </TooltipContent>
+    </Tooltip>
+  );
 }
 
 // ---- Component --------------------------------------------------------
@@ -140,25 +171,13 @@ export default function Calendar({ initialEvents = [], extraEvents = [], fillHei
               <div key={day} className={styles.day}>
                 {scheduleHours.map((hour) => <div key={hour} className={styles.hour} />)}
                 {layoutDayEvents(allEvents, day, SCHEDULE_ROW_HEIGHT, 6).map(({ event, position }) => (
-                  <div
+                  <CalendarEventBlock
                     key={event.id}
-                    className={`${styles.classBlock} ${event.color}`}
-                    title={eventLabel(event)}
-                    style={{
-                      ...position,
-                      top: (event.start - scheduleStart) * SCHEDULE_ROW_HEIGHT + 2,
-                      height: Math.max(MIN_EVENT_HEIGHT, (event.end - event.start) * SCHEDULE_ROW_HEIGHT - 4),
-                    }}
-                  >
-                    <strong>{event.title}</strong>
-                    <div>{formatHour(event.start)}–{formatHour(event.end)}</div>
-                    {event.location && <div>{event.location}</div>}
-                    {event.onRemove && (
-                      <button type="button" className={styles.removeClass} aria-label={`Remove ${event.title}`} onClick={event.onRemove}>
-                        <Image src={`${assets}/class-close.svg`} alt="" width={13} height={13} />
-                      </button>
-                    )}
-                  </div>
+                    event={event}
+                    position={position}
+                    top={(event.start - scheduleStart) * SCHEDULE_ROW_HEIGHT + 2}
+                    height={Math.max(MIN_EVENT_HEIGHT, (event.end - event.start) * SCHEDULE_ROW_HEIGHT - 2)}
+                  />
                 ))}
               </div>
             ))}
@@ -209,23 +228,14 @@ export default function Calendar({ initialEvents = [], extraEvents = [], fillHei
 
               {/* Layer 2: events, positioned over the slots they cover */}
               {layoutDayEvents(allEvents, day, ROW_HEIGHT, 4)
-                .map(({ event: ev, position }) => (
-                  <div
-                    key={ev.id}
-                    className={`absolute overflow-hidden rounded-md px-2 py-1 text-xs leading-tight ${ev.color}`}
-                    title={eventLabel(ev)}
-                    style={{
-                      ...position,
-                      top: (ev.start - firstHour) * ROW_HEIGHT + 4,
-                      height: Math.max(MIN_EVENT_HEIGHT, (ev.end - ev.start) * ROW_HEIGHT - 8),
-                    }}
-                  >
-                    <div className="truncate font-bold">{ev.title}</div>
-                    <div className="truncate">
-                      {formatHour(ev.start)}–{formatHour(ev.end)}
-                    </div>
-                    {ev.location && <div className="truncate">{ev.location}</div>}
-                  </div>
+                .map(({ event, position }) => (
+                  <CalendarEventBlock
+                    key={event.id}
+                    event={event}
+                    position={position}
+                    top={(event.start - firstHour) * ROW_HEIGHT + 2}
+                    height={Math.max(MIN_EVENT_HEIGHT, (event.end - event.start) * ROW_HEIGHT - 4)}
+                  />
                 ))}
             </div>
           ))}
