@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState, type PointerEvent } from "react";
+import { useCallback, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
 import NumberFlow from "@number-flow/react";
 import { useReducedMotion, useSpring } from "motion/react";
 import ChatBubble from "../ui/chatBubble";
@@ -76,12 +76,14 @@ type CirclePatternProps = {
     onSelect: CircleProps["onSelect"];
     duplicate?: boolean;
     reducedMotion: boolean;
+    isAnimating: boolean;
+    onAnimationChange: (delta: 1 | -1) => void;
 };
 
-function CirclePattern({ placements, people, selected, onSelect, duplicate = false, reducedMotion }: CirclePatternProps) {
+function CirclePattern({ placements, people, selected, onSelect, duplicate = false, reducedMotion, isAnimating, onAnimationChange }: CirclePatternProps) {
     const [hoveredId, setHoveredId] = useState<string | null>(null);
     const [focusedId, setFocusedId] = useState<string | null>(null);
-    const showBubble = selected && (hoveredId === selected.id || focusedId === selected.id);
+    const showBubble = !isAnimating && selected && (hoveredId === selected.id || focusedId === selected.id);
 
     return (
         <div aria-hidden={duplicate || undefined} className="relative h-full w-full [container-type:size]">
@@ -97,6 +99,7 @@ function CirclePattern({ placements, people, selected, onSelect, duplicate = fal
                         values={placement.values}
                         duplicate={duplicate}
                         reducedMotion={reducedMotion}
+                        onAnimationChange={onAnimationChange}
                         onClick={() => onSelect(person.id)}
                         onPointerEnter={() => setHoveredId(person.id)}
                         onPointerLeave={() => setHoveredId(null)}
@@ -123,6 +126,10 @@ function CirclePattern({ placements, people, selected, onSelect, duplicate = fal
 }
 export default function DiscoveryCircle({ people, selectedId, onSelect }: CircleProps) {
     const reducedMotion = Boolean(useReducedMotion());
+    const [movingPortraits, setMovingPortraits] = useState(0);
+    const onAnimationChange = useCallback((delta: 1 | -1) => {
+        setMovingPortraits((count) => count + delta);
+    }, []);
     const selected = people.find((person) => person.id === selectedId) ?? people[0];
     const activeId = selected?.id ?? null;
     const visiblePeople = selected ? [selected, ...people.filter((person) => person.id !== selected.id)].slice(0, circleSpots.length) : [];
@@ -138,6 +145,8 @@ export default function DiscoveryCircle({ people, selectedId, onSelect }: Circle
         people: visible,
         selected,
         reducedMotion,
+        isAnimating: movingPortraits > 0,
+        onAnimationChange,
         onSelect: (id: string) => {
             if (id !== activeId) onSelect(id);
         },

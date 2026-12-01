@@ -28,12 +28,13 @@ export function createPortraitMotion(spot: PortraitSpot) {
 }
 
 type PortraitMotion = ReturnType<typeof createPortraitMotion>;
+type AnimationChange = (delta: 1 | -1) => void;
 
 function mix(from: number, to: number, progress: number) {
     return from + (to - from) * progress;
 }
 
-function animateToSpot(values: PortraitMotion, spot: PortraitSpot, reducedMotion: boolean) {
+function animateToSpot(values: PortraitMotion, spot: PortraitSpot, reducedMotion: boolean, onAnimationChange: AnimationChange) {
     const target = getPose(spot);
     const start = { x: values.x.get(), y: values.y.get(), scale: values.scale.get(), ring: values.ring.get() };
     function update(x: number, y: number, scale: number, ring: number) {
@@ -62,6 +63,14 @@ function animateToSpot(values: PortraitMotion, spot: PortraitSpot, reducedMotion
     const controlX = Math.max(halfWidth, Math.min(100 - halfWidth, middleX - dy * lane));
     const controlY = Math.max(1, Math.min(70, middleY + dx * lane));
 
+    let playing = true;
+    function finish() {
+        if (!playing) return;
+        playing = false;
+        onAnimationChange(-1);
+    }
+
+    onAnimationChange(1);
     const playback = animate(0, 1, {
         duration: 0.7,
         ease: [0.45, 0, 0.2, 1],
@@ -75,8 +84,12 @@ function animateToSpot(values: PortraitMotion, spot: PortraitSpot, reducedMotion
                 mix(start.ring, target.ring, progress),
             );
         },
+        onComplete: finish,
     });
-    return () => playback.stop();
+    return () => {
+        playback.stop();
+        finish();
+    };
 }
 
 type DiscoveryPortraitProps = Pick<ComponentProps<"button">, "onClick" | "onPointerEnter" | "onPointerLeave" | "onFocus" | "onBlur"> & {
@@ -86,14 +99,15 @@ type DiscoveryPortraitProps = Pick<ComponentProps<"button">, "onClick" | "onPoin
     values: PortraitMotion;
     duplicate: boolean;
     reducedMotion: boolean;
+    onAnimationChange: AnimationChange;
 };
 
-export default function DiscoveryPortrait({ name, image, spot, values, duplicate, reducedMotion, ...events }: DiscoveryPortraitProps) {
+export default function DiscoveryPortrait({ name, image, spot, values, duplicate, reducedMotion, onAnimationChange, ...events }: DiscoveryPortraitProps) {
     const transform = useMotionTemplate`translate(calc(${values.x}cqw - ${smallWidth / 2}cqw), ${values.y}cqh) scale(${values.scale})`;
     // The middle copy drives the shared Motion values used by all three copies.
     useLayoutEffect(() => {
-        if (!duplicate) return animateToSpot(values, spot, reducedMotion);
-    }, [duplicate, reducedMotion, spot, values]);
+        if (!duplicate) return animateToSpot(values, spot, reducedMotion, onAnimationChange);
+    }, [duplicate, reducedMotion, spot, values, onAnimationChange]);
 
     return (
         <motion.button
