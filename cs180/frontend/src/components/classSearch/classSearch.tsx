@@ -159,7 +159,7 @@ export default function ClassSearch({ saved, busy, onAdd, onRemove }: ClassSearc
     }
 
     if (!children.length) {
-      await onAdd([section]);
+      if (await onAdd([section])) setQuery("");
       return;
     }
 
@@ -176,8 +176,12 @@ export default function ClassSearch({ saved, busy, onAdd, onRemove }: ClassSearc
     });
     const bundle = [section, ...selected];
     if (selected.length === types.size) {
-      if (await onAdd(bundle)) setPending([]);
-      else setPending(bundle);
+      if (await onAdd(bundle)) {
+        setPending([]);
+        setQuery("");
+      } else {
+        setPending(bundle);
+      }
     } else {
       setPending(bundle);
     }
