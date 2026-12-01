@@ -426,13 +426,17 @@ export class FakeDatabase implements IDatabase {
         termCode: string,
         crn: string
     ): Promise<void> {
+        await this.removeSections(userId, termCode, [crn]);
+    }
 
+    async removeSections(userId: string, termCode: string, crns: string[]): Promise<void> {
+        const removedCrns = new Set(crns);
         this.studentSections = this.studentSections.filter(
             saved =>
                 !(
                     saved.student_id === userId &&
                     saved.term_code === termCode &&
-                    saved.crn === crn
+                    removedCrns.has(saved.crn)
                 )
         );
     }

@@ -28,23 +28,20 @@ export default function OnboardingPage() {
       .finally(() => setBusy(false));
   }, []);
 
-  async function updateSections(items: SectionResult[], removing = false) {
+  async function addSections(items: SectionResult[]) {
     if (busy) return false;
     setBusy(true);
     setError("");
     try {
       for (const section of items) {
         const key = sectionKey(section);
-        if (!removing && sections.some((item) => sectionKey(item) === key)) continue;
-        const action = removing ? removeSection : addSection;
-        const result = await action(section.term_code, section.crn);
+        if (sections.some((item) => sectionKey(item) === key)) continue;
+        const result = await addSection(section.term_code, section.crn);
         if (result.error) {
           setError(result.error);
           return false;
         }
-        setSections((current) => removing
-          ? current.filter((item) => sectionKey(item) !== key)
-          : [...current, section]);
+        setSections((current) => [...current, section]);
       }
       return true;
     } catch {
@@ -55,11 +52,32 @@ export default function OnboardingPage() {
     }
   }
 
+  async function removeSavedSection(section: SectionResult) {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const result = await removeSection(section.term_code, section.crn);
+      if ("error" in result) {
+        setError(result.error);
+        return;
+      }
+      const removedCrns = new Set(result.removedCrns);
+      setSections((current) => current.filter((item) =>
+        item.term_code !== section.term_code || !removedCrns.has(item.crn)
+      ));
+    } catch {
+      setError("Couldn’t update your schedule.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const events = sections.flatMap((section, index) =>
     sectionsToEvents([section], index).map((event) => ({
       ...event,
       title: section.course_code,
-      onRemove: () => { void updateSections([section], true); },
+      onRemove: () => { void removeSavedSection(section); },
     }))
   );
 
@@ -94,8 +112,8 @@ export default function OnboardingPage() {
             <ClassSearch
               saved={sections}
               busy={busy}
-              onAdd={updateSections}
-              onRemove={async (sections) => { await updateSections(sections, true); }}
+              onAdd={addSections}
+              onRemove={removeSavedSection}
             />
             {error && <p className={styles.error} role="alert">{error}</p>}
           </div>

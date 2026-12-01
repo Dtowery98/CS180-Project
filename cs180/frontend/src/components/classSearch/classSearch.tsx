@@ -5,47 +5,10 @@ import type { TreeSelectProps } from "antd";
 import { useEffect, useState } from "react";
 import { searchSections } from "@/app/onboarding/step2/actions";
 import type { SectionResult } from "@/services/types";
-import { sectionKey } from "@/utils/schedule";
+import { linkedSections, sectionKey, sectionType } from "@/utils/schedule";
 import styles from "@/app/onboarding/step2/schedule.module.css";
 
 const { SHOW_PARENT } = TreeSelect;
-
-function sectionType(section: SectionResult) {
-  const type = section.class_type?.trim();
-  switch (type?.toLowerCase()) {
-    case "lec":
-    case "lecture":
-      return "Lecture";
-    case "dis":
-    case "discussion":
-      return "Discussion";
-    case "lab":
-    case "laboratory":
-      return "Lab";
-    default:
-      return type || "Section";
-  }
-}
-
-function linkedSections(lecture: SectionResult, sections: SectionResult[]) {
-  const course = sections.filter((section) =>
-    section.term_code === lecture.term_code &&
-    section.course_code === lecture.course_code
-  );
-  const onlyLecture = course.filter((section) => sectionType(section) === "Lecture").length === 1;
-  const lectureLink = lecture.link_identifier?.trim().toUpperCase();
-  const lectureGroup = lectureLink?.match(/^L(\d+)$/)?.[1];
-  return course.filter((section) => {
-    const type = sectionType(section);
-    if (type !== "Discussion" && type !== "Lab") return false;
-    const sectionLink = section.link_identifier?.trim().toUpperCase();
-    if (!lectureLink || !sectionLink) return onlyLecture;
-
-    // The catalog uses an activity prefix and a shared group number, e.g. L1, D1, B1.
-    const sectionGroup = sectionLink.match(type === "Discussion" ? /^D(\d+)$/ : /^B(\d+)$/)?.[1];
-    return lectureLink === sectionLink || (lectureGroup !== undefined && lectureGroup === sectionGroup);
-  });
-}
 
 function formatTime(section: SectionResult) {
   const time = section.meetings.find((meeting) => meeting.start_time)?.start_time;
@@ -58,7 +21,7 @@ type ClassSearchProps = {
   saved: SectionResult[];
   busy: boolean;
   onAdd: (sections: SectionResult[]) => Promise<boolean>;
-  onRemove: (sections: SectionResult[]) => Promise<void>;
+  onRemove: (section: SectionResult) => Promise<void>;
 };
 
 export default function ClassSearch({ saved, busy, onAdd, onRemove }: ClassSearchProps) {
@@ -150,11 +113,12 @@ export default function ClassSearch({ saved, busy, onAdd, onRemove }: ClassSearc
     const child = children.find((item) => sectionKey(item) === childKey);
     const isPending = pending[0] && sectionKey(pending[0]) === key;
 
-    if (!change.checked) {
+    const savedSection = saved.find((item) => sectionKey(item) === sectionKey(child ?? section));
+
+    // A saved lecture can be half-checked if only some of its child options are selected.
+    if (!change.checked || (!childKey && savedSection)) {
       if (isPending) setPending(child ? pending.filter((item) => item !== child) : []);
-      const keys = new Set((child ? [child] : [section, ...children]).map(sectionKey));
-      const toRemove = saved.filter((item) => keys.has(sectionKey(item)));
-      if (toRemove.length) await onRemove(toRemove);
+      if (savedSection) await onRemove(savedSection);
       return;
     }
 
