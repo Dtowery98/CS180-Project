@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import NumberFlow from "@number-flow/react";
 import { useReducedMotion } from "motion/react";
 import ChatBubble from "../ui/chatBubble";
-import DiscoveryPortrait, { createPortraitMotion, DecorativePortrait, type PortraitSpot } from "./discoveryPortrait";
+import DiscoveryPortrait, { createPortraitMotion, type PortraitSpot } from "./discoveryPortrait";
 
 // One person shown in the circle
 export type CirclePerson = {
@@ -71,10 +71,9 @@ function arrange(previous: Placement[], visible: Map<string, CirclePerson>, feat
 
 type CirclePatternProps = CircleProps & {
     reducedMotion: boolean;
-    decorativeImages: string[];
 };
 
-function CirclePattern({ people, selectedId, onSelect, reducedMotion, decorativeImages }: CirclePatternProps) {
+function CirclePattern({ people, selectedId, onSelect, reducedMotion }: CirclePatternProps) {
     const [hoveredId, setHoveredId] = useState<string | null>(null);
     const [focusedId, setFocusedId] = useState<string | null>(null);
     const [movingPortraits, setMovingPortraits] = useState(0);
@@ -90,19 +89,16 @@ function CirclePattern({ people, selectedId, onSelect, reducedMotion, decorative
         setPlacements(arrange(placements, visible, featuredId));
     }
     const showBubble = movingPortraits === 0 && selected && (hoveredId === selected.id || focusedId === selected.id);
-    const emptySlots = FILL_ORDER.filter((slot) => !placements.some((placement) => placement.slot === slot));
 
     return (
         <div className="relative h-full w-full [container-type:size]">
-            {emptySlots.slice(0, decorativeImages.length).map((slot, index) => (
-                <DecorativePortrait key={slot} spot={circleSpots[slot]} image={decorativeImages[index]} />
-            ))}
             {placements.map((placement) => {
                 const person = visible.get(placement.id);
                 if (!person) return null;
                 return (
                     <DiscoveryPortrait
                         key={person.id}
+                        profileId={person.id}
                         name={person.name}
                         image={person.avatarUrl ?? placement.placeholder}
                         spot={circleSpots[placement.slot]}
@@ -137,12 +133,18 @@ function CirclePattern({ people, selectedId, onSelect, reducedMotion, decorative
         </div>
     );
 }
+
+type ReusedPortrait = { id: string; image: string };
+
 export default function DiscoveryCircle({ people, selectedId, onSelect }: CircleProps) {
     const reducedMotion = Boolean(useReducedMotion());
-    const uniquePeople = [...new Map(people.map((person) => [person.id, person])).values()];
-    const activeId = uniquePeople.find((person) => person.id === selectedId)?.id ?? uniquePeople[0]?.id ?? null;
+    const peopleById = new Map(people.map((person) => [person.id, person]));
+    const uniquePeople = [...peopleById.values()];
+    const activeIndex = Math.max(0, uniquePeople.findIndex((person) => person.id === selectedId));
+    const activeId = uniquePeople[activeIndex]?.id ?? null;
     const scrollRef = useRef<HTMLDivElement>(null);
-    const [decorations, setDecorations] = useState<{ lastId: string; gapCount: number; images: string[] }>();
+    const [reused, setReused] = useState<{ lastId: string; gapCount: number; portraits: ReusedPortrait[] }>();
+    const [selectedCopyId, setSelectedCopyId] = useState<string | null>(null);
     const groupSize = circleSpots.length;
     const finalGroupSize = uniquePeople.length % groupSize;
     const gapCount = finalGroupSize ? groupSize - finalGroupSize : 0;
@@ -165,16 +167,21 @@ export default function DiscoveryCircle({ people, selectedId, onSelect }: Circle
             if (!finalGroupVisible || viewedGroups.size === 0) return;
 
             // Use the displayed photos, including the fallback art for profiles without an upload.
-            const available = [...viewedGroups].flatMap((group) => (
-                Array.from(group.querySelectorAll<HTMLImageElement>("button img"), (image) => image.src)
-            ));
-            const images: string[] = [];
-            while (available.length > 0 && images.length < gapCount) {
+            const available: ReusedPortrait[] = [];
+            for (const group of viewedGroups) {
+                for (const button of group.querySelectorAll<HTMLButtonElement>("button[data-profile-id]")) {
+                    const id = button.dataset.profileId;
+                    const image = button.querySelector("img")?.src;
+                    if (id && image) available.push({ id, image });
+                }
+            }
+            const portraits: ReusedPortrait[] = [];
+            while (available.length > 0 && portraits.length < gapCount) {
                 const index = Math.floor(Math.random() * available.length);
-                images.push(available.splice(index, 1)[0]);
+                portraits.push(available.splice(index, 1)[0]);
             }
 
-            setDecorations({ lastId, gapCount, images });
+            setReused({ lastId, gapCount, portraits });
             observer.disconnect();
         }, { root: scroller, threshold: visibleThreshold });
 
@@ -182,20 +189,34 @@ export default function DiscoveryCircle({ people, selectedId, onSelect }: Circle
         return () => observer.disconnect();
     }, [lastId, gapCount]);
 
-    const decorativeImages = decorations && decorations.lastId === lastId && decorations.gapCount === gapCount
-        ? decorations.images
-        : [];
+    const finalOffset = Math.floor((uniquePeople.length - 1) / groupSize) * groupSize;
+    const finalIds = new Set(uniquePeople.slice(finalOffset).map((person) => person.id));
+    const repeatedPeople: CirclePerson[] = [];
+    if (reused && reused.lastId === lastId && reused.gapCount === gapCount) {
+        for (const { id, image } of reused.portraits) {
+            const person = peopleById.get(id);
+            if (person && !finalIds.has(id)) repeatedPeople.push({ ...person, avatarUrl: person.avatarUrl ?? image });
+        }
+    }
+    const repeatedIds = new Set(repeatedPeople.map((person) => person.id));
+    const selectedOffset = selectedCopyId !== null && selectedCopyId === activeId && repeatedIds.has(selectedCopyId)
+        ? finalOffset
+        : Math.floor(activeIndex / groupSize) * groupSize;
     const groups = [];
     for (let offset = 0; offset < uniquePeople.length; offset += groupSize) {
-        const isFinalGroup = offset + groupSize >= uniquePeople.length;
+        const isFinalGroup = offset === finalOffset;
+        const groupPeople = uniquePeople.slice(offset, offset + groupSize);
+        if (isFinalGroup) groupPeople.push(...repeatedPeople);
         groups.push(
             <CirclePattern
                 key={offset}
-                people={uniquePeople.slice(offset, offset + groupSize)}
-                selectedId={activeId}
-                onSelect={onSelect}
+                people={groupPeople}
+                selectedId={offset === selectedOffset ? activeId : null}
+                onSelect={(id) => {
+                    setSelectedCopyId(isFinalGroup && repeatedIds.has(id) ? id : null);
+                    if (id !== activeId) onSelect(id);
+                }}
                 reducedMotion={reducedMotion}
-                decorativeImages={isFinalGroup ? decorativeImages : []}
             />
         );
     }

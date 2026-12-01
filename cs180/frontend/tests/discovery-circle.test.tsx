@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { animate } from "motion/react";
 import { useState } from "react";
 import DiscoveryCircle, { type CirclePerson } from "@/components/discovery/discoveryCircle";
@@ -19,7 +19,12 @@ const matches: CirclePerson[] = Array.from({ length: 17 }, (_, index) => ({
 
 function CircleWithSelection({ people }: { people: CirclePerson[] }) {
     const [selectedId, setSelectedId] = useState("1");
-    return <DiscoveryCircle people={people} selectedId={selectedId} onSelect={setSelectedId} />;
+    return (
+        <>
+            <output aria-label="Selected schedule">{selectedId}</output>
+            <DiscoveryCircle people={people} selectedId={selectedId} onSelect={setSelectedId} />
+        </>
+    );
 }
 
 function portrait(student: number) {
@@ -61,7 +66,7 @@ test("leaves gaps open when there are no earlier groups to reuse", () => {
     expect(portrait(1)).toHaveAttribute("aria-pressed", "true");
 });
 
-test.each([13, 14, 15, 16, 17])("fills all gaps from viewed groups when there are %i matches", (matchCount) => {
+test.each([13, 14, 15, 16, 17])("fills all gaps with selectable portraits when there are %i matches", (matchCount) => {
     const originalObserver = window.IntersectionObserver;
     let notify: (entries: Pick<IntersectionObserverEntry, "target" | "intersectionRatio">[]) => void;
     const disconnect = jest.fn();
@@ -70,12 +75,15 @@ test.each([13, 14, 15, 16, 17])("fills all gaps from viewed groups when there ar
         return { observe: jest.fn(), disconnect };
     });
     window.IntersectionObserver = mockObserver as unknown as typeof IntersectionObserver;
+    const random = jest.spyOn(Math, "random").mockReturnValue(0);
 
     try {
         render(<CircleWithSelection people={matches.slice(0, matchCount)} />);
         const region = screen.getByRole("region", { name: "Your Circle portraits" });
-        const [firstGroup, skippedGroup, finalGroup] = region.children;
-        const fillerImages = () => [...finalGroup.querySelectorAll<HTMLImageElement>("img[aria-hidden='true']")];
+        const [firstGroup, skippedGroup, finalGroup] = [...region.children] as HTMLElement[];
+        const fillerImages = () => [...finalGroup.querySelectorAll<HTMLImageElement>("button img")]
+            .map((image) => image.src)
+            .filter((src) => earlierPhotos.includes(src));
         const earlierPhotos = [...firstGroup.querySelectorAll<HTMLImageElement>("button img")].map((image) => image.src);
 
         act(() => notify([
@@ -85,17 +93,28 @@ test.each([13, 14, 15, 16, 17])("fills all gaps from viewed groups when there ar
         expect(fillerImages()).toHaveLength(0);
         act(() => notify([{ target: finalGroup, intersectionRatio: 1 }]));
 
-        const reusedPhotos = fillerImages().map((image) => image.src);
+        const reusedPhotos = fillerImages();
         expect(reusedPhotos).toHaveLength(18 - matchCount);
         expect(new Set(reusedPhotos).size).toBe(18 - matchCount);
         expect(earlierPhotos).toEqual(expect.arrayContaining(reusedPhotos));
-        expect(region.querySelectorAll("button")).toHaveLength(matchCount);
+        expect(region.querySelectorAll("button")).toHaveLength(18);
 
-        fireEvent.click(portrait(2));
-        expect(fillerImages().map((image) => image.src)).toEqual(reusedPhotos);
+        const original = within(firstGroup).getByRole("button", { name: "View Student 1's schedule" });
+        const copy = within(finalGroup).getByRole("button", { name: "View Student 1's schedule" });
+        expect(original).toHaveAttribute("aria-pressed", "true");
+        fireEvent.click(copy);
+        expect(copy).toHaveAttribute("aria-pressed", "true");
+        expect(original).toHaveAttribute("aria-pressed", "false");
         expect(animate).toHaveBeenCalledTimes(2);
+
+        fireEvent.click(within(firstGroup).getByRole("button", { name: "View Student 2's schedule" }));
+        expect(screen.getByLabelText("Selected schedule")).toHaveTextContent(/^2$/);
+        fireEvent.click(copy);
+        expect(screen.getByLabelText("Selected schedule")).toHaveTextContent(/^1$/);
+        expect(fillerImages()).toEqual(reusedPhotos);
         expect(disconnect).toHaveBeenCalled();
     } finally {
+        random.mockRestore();
         window.IntersectionObserver = originalObserver;
     }
 });
