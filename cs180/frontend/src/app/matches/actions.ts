@@ -51,9 +51,91 @@ function busySlots(meetings: Meeting[]): Set<string> {
 
 // Other students ranked by how many hours you're both free
 export async function getFreeTimeMatches(): Promise<Match[]> {
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    const auth = createAuthProvider();
+    const db = createDatabase();
+
+    const user = await auth.getCurrentUser();
     if (!user) return [];
+
+    // Fake backend: use the fake profiles and schedules.
+    if (process.env.USE_FAKE_BACKEND === "true") {
+        const profiles = await db.getAllProfiles();
+
+        const schedules = await Promise.all(
+            profiles.map(async (profile) => ({
+                profile,
+                sections: await db.getMySections(profile.id),
+            }))
+        );
+
+        const myEntry = schedules.find(
+            (entry) => entry.profile.id === user.id
+        );
+
+        if (!myEntry) return [];
+
+        const myMeetings: Meeting[] = myEntry.sections.flatMap((section) =>
+            section.meetings.map((meeting) => ({
+                days: meeting.days,
+                start_time: meeting.start_time,
+                end_time: meeting.end_time,
+            }))
+        );
+
+        const myBusy = busySlots(myMeetings);
+
+        const matches: Match[] = [];
+
+        for (const entry of schedules) {
+            if (entry.profile.id === user.id) continue;
+
+            const theirMeetings: Meeting[] = entry.sections.flatMap((section) =>
+                section.meetings.map((meeting) => ({
+                    days: meeting.days,
+                    start_time: meeting.start_time,
+                    end_time: meeting.end_time,
+                }))
+            );
+
+            const theirBusy = busySlots(theirMeetings);
+
+            const sharedFreeSlots: string[] = [];
+
+            for (const day of DAYS) {
+                for (let hour = FIRST_HOUR; hour < LAST_HOUR; hour++) {
+                    const slot = `${day}-${hour}`;
+
+                    if (!myBusy.has(slot) && !theirBusy.has(slot)) {
+                        sharedFreeSlots.push(slot);
+                    }
+                }
+            }
+
+            const myCourses = new Set(
+                myEntry.sections.map((section) => section.course_code)
+            );
+
+            const sharedCourses = [
+                ...new Set(entry.sections.map((section) => section.course_code)),
+            ].filter((course) => myCourses.has(course));
+
+            matches.push({
+                id: entry.profile.id,
+                full_name: entry.profile.full_name,
+                avatar_url: entry.profile.avatar_url ?? null,
+                sharedCourses,
+                sharedFreeHours: sharedFreeSlots.length,
+                sharedFreeSlots,
+            });
+        }
+
+        return matches
+            .sort((a, b) => b.sharedFreeHours - a.sharedFreeHours)
+            .slice(0, 10);
+    }
+
+    // Supabase version
+    const supabase = await createClient();
 
     const { data, error } = await supabase
         .from("student_sections")

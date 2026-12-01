@@ -144,8 +144,13 @@ export class SupabaseDatabase implements IDatabase {
             };
         });
     }
+
+    // not implemented, need to add "declined" to constraint
+    async declineFriendRequest(receiverId: string, senderId: string): Promise<void> {
+        return;
+    }
     
-        async getContacts(userId: string): Promise<Contacts | null> {
+    async getContacts(userId: string): Promise<Contacts | null> {
         const supabase = await createClient();
         const { data, error } = await supabase
             .from("profile_contacts")
