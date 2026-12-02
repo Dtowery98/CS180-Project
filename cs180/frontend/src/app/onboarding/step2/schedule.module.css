@@ -1,5 +1,6 @@
 .page {
-  min-height: 100svh;
+  height: 100svh;
+  overflow-y: auto;
   background: var(--background);
   color: #faf9ff;
   font-family: var(--font-plus-jakarta-sans), sans-serif;
@@ -87,6 +88,7 @@
   border-color: var(--dropdown-border);
 }
 .classSearch :global(.ant-select-prefix) { margin-inline-end: 12px; }
+.classSearch:global(.ant-select-multiple) :global(.ant-select-selection-item) { background: transparent; }
 .searchIcon { display: block; width: 20px; height: 20px; background: url('/onboarding/schedule/search.svg') no-repeat center; }
 
 .searchPopup:global(.ant-select-dropdown) {
@@ -101,6 +103,10 @@
 .searchHead { padding: 0 7px 10px; color: #b0b5bf; font-size: 13px; }
 .resultRow { min-height: 33px; }
 .resultRow span:last-child { flex-shrink: 0; }
+.searchPopup :global(.ant-select-tree) { background: transparent; }
+.searchPopup :global(.ant-select-tree-checkbox[aria-checked="false"]:not(.ant-select-tree-checkbox-disabled)) {
+  border-color: #a1a1aa;
+}
 .searchPopup :global(.ant-select-tree-treenode) { width: 100%; }
 .searchPopup :global(.ant-select-tree-node-content-wrapper) { flex: 1; min-width: 0; }
 .searchHint { color: #bdcfff; font-size: 13px; font-weight: 600; }

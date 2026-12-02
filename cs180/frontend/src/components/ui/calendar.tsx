@@ -157,7 +157,7 @@ export default function Calendar({ initialEvents = [], extraEvents = [], fillHei
 
   if (scheduleMode) {
     return (
-      <div className={styles.calendarScroll}>
+      <div className={`${styles.calendarScroll} panel-scrollbar`}>
         <div className={styles.calendar}>
           <div className={styles.calendarHead}>
             <span>Time</span>

@@ -1,9 +1,10 @@
 ﻿"use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Image from "next/image";
 import NumberFlow from "@number-flow/react";
+import Lenis from "lenis";
 import { getMyProfile } from "@/app/matches/actions";
 import Logo from "@/components/logo";
 import Button from "@/components/ui/button";
@@ -19,11 +20,25 @@ const assets = "/onboarding/schedule";
 const ClassSearch = dynamic(() => import("@/components/classSearch/classSearch"), { ssr: false });
 
 export default function OnboardingPage() {
+  const scrollRef = useRef<HTMLElement>(null);
   const [savedSections, setSections] = useState<SectionResult[] | null>(null);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const sections = savedSections ?? [];
+
+  useEffect(() => {
+    const wrapper = scrollRef.current;
+    if (!wrapper) return;
+    const scroll = new Lenis({
+      wrapper,
+      content: wrapper.firstElementChild ?? wrapper,
+      autoRaf: true,
+      respectReducedMotion: true,
+      allowNestedScroll: true,
+    });
+    return () => scroll.destroy();
+  }, []);
 
   useEffect(() => {
     getMySections()
@@ -91,7 +106,8 @@ export default function OnboardingPage() {
   );
 
   return (
-    <main className={styles.page}>
+    <main ref={scrollRef} className={`${styles.page} panel-scrollbar`}>
+      <div>
       <header className={styles.header}>
         <div className={styles.headerTitleRow}>
           <Logo variant="schedule" className={styles.brand} />
@@ -142,6 +158,7 @@ export default function OnboardingPage() {
       <footer className={styles.footer}>
         <Button text="Continue" href="/onboarding/step3" className={styles.continue} />
       </footer>
+      </div>
     </main>
   );
 }

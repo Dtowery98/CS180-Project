@@ -2,7 +2,8 @@
 
 import { ConfigProvider, TreeSelect, theme } from "antd";
 import type { TreeSelectProps } from "antd";
-import { useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
+import Lenis from "lenis";
 import { searchSections } from "@/app/onboarding/step2/actions";
 import type { SectionResult } from "@/services/types";
 import { hasScheduleConflict, linkedSections, sectionKey, sectionType } from "@/utils/schedule";
@@ -106,6 +107,21 @@ export default function ClassSearch({ saved, busy, onAdd, onRemove }: ClassSearc
       };
     });
 
+  const hasOptions = treeData.length > 0;
+  const setMenuRef = useCallback((container: HTMLDivElement | null) => {
+    if (!open || !hasOptions) return;
+    const wrapper = container?.querySelector<HTMLElement>(".ant-select-tree-list-holder");
+    if (!wrapper) return;
+    wrapper.classList.add("panel-scrollbar", "overscroll-y-contain");
+    const scroll = new Lenis({
+      wrapper,
+      content: wrapper.firstElementChild ?? wrapper,
+      autoRaf: true,
+      respectReducedMotion: true,
+    });
+    return () => scroll.destroy();
+  }, [open, hasOptions]);
+
   const onChange: NonNullable<TreeSelectProps<string[]>["onChange"]> = async (_, _labels, change) => {
     if (busy) return;
     const [key, childKey] = String(change.triggerValue).split("/");
@@ -204,7 +220,7 @@ export default function ClassSearch({ saved, busy, onAdd, onRemove }: ClassSearc
         suffix={null}
         treeNodeLabelProp="label"
         maxTagCount="responsive"
-        open={open && Boolean(searchTerm)}
+        open={open}
         onOpenChange={(next) => {
           setOpen(next);
           if (!next) setPending([]);
@@ -225,10 +241,10 @@ export default function ClassSearch({ saved, busy, onAdd, onRemove }: ClassSearc
         popupRender={(menu) => (
           <>
             <div className={styles.searchHead}><span>Class</span><span>Time</span></div>
-            {menu}
+            <div ref={setMenuRef}>{menu}</div>
           </>
         )}
-        notFoundContent={!result ? "Searching…" : result.error ? "Couldn’t load classes" : "No classes found"}
+        notFoundContent={!searchTerm ? "Type to search classes" : !result ? "Searching…" : result.error ? "Couldn’t load classes" : "No classes found"}
         virtual={false}
       />
       {timeConflict && <p id={conflictId} className={styles.error} role="alert">Time conflict</p>}
