@@ -53,7 +53,7 @@
 }
 
 .freeTimeLabel { display: flex; align-items: center; gap: 13px; }
-.freeTimeLabel strong { flex: 0 0 161px; color: #f7f7f7; font-size: 17px; font-weight: 700; line-height: normal; white-space: nowrap; }
+.freeTimeLabel strong { flex: 0 0 auto; color: #f7f7f7; font-size: 17px; font-weight: 700; line-height: normal; white-space: nowrap; }
 .freeTimeGuide p { margin-top: 6px; color: #abb0b8; font-weight: 500; line-height: normal; }
 
 .freeTimeBadge {

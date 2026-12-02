@@ -3,12 +3,13 @@
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import Image from "next/image";
+import NumberFlow from "@number-flow/react";
 import { getMyProfile } from "@/app/matches/actions";
 import Logo from "@/components/logo";
 import Button from "@/components/ui/button";
 import Calendar from "@/components/ui/calendar";
 import type { SectionResult } from "@/services/types";
-import { sectionKey, sectionsToEvents } from "@/utils/schedule";
+import { getFreeTimeSlots, sectionKey, sectionsToEvents } from "@/utils/schedule";
 import { addSection, getMySections, removeSection } from "./actions";
 import styles from "./schedule.module.css";
 
@@ -18,10 +19,11 @@ const assets = "/onboarding/schedule";
 const ClassSearch = dynamic(() => import("@/components/classSearch/classSearch"), { ssr: false });
 
 export default function OnboardingPage() {
-  const [sections, setSections] = useState<SectionResult[]>([]);
+  const [savedSections, setSections] = useState<SectionResult[] | null>(null);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  const sections = savedSections ?? [];
 
   useEffect(() => {
     getMySections()
@@ -47,7 +49,7 @@ export default function OnboardingPage() {
           setError(result.error);
           return false;
         }
-        setSections((current) => [...current, section]);
+        setSections((current) => [...(current ?? []), section]);
       }
       return true;
     } catch {
@@ -69,9 +71,9 @@ export default function OnboardingPage() {
         return;
       }
       const removedCrns = new Set(result.removedCrns);
-      setSections((current) => current.filter((item) =>
+      setSections((current) => current?.filter((item) =>
         item.term_code !== section.term_code || !removedCrns.has(item.crn)
-      ));
+      ) ?? null);
     } catch {
       setError("Couldn’t update your schedule.");
     } finally {
@@ -79,6 +81,7 @@ export default function OnboardingPage() {
     }
   }
 
+  const freeHours = savedSections ? getFreeTimeSlots(sections.flatMap((section) => section.meetings)).size : 0;
   const events = sections.flatMap((section, index) =>
     sectionsToEvents([section], index).map((event) => ({
       ...event,
@@ -102,7 +105,10 @@ export default function OnboardingPage() {
         <div className={styles.headerControls}>
           <div className={styles.freeTimeGuide}>
             <div className={styles.freeTimeLabel}>
-              <strong>Your free time</strong>
+              <strong className={savedSections === null ? "invisible" : undefined}>
+                <NumberFlow value={freeHours} className="tabular-nums" />
+                {freeHours === 1 ? " free hour this week" : " free hours this week"}
+              </strong>
               <span className={styles.freeTimeBadge}>
                 <Image src={`${assets}/free-time.svg`} alt="" width={15} height={15} />
                 Free time

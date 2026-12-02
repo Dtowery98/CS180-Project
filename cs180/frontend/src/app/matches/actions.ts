@@ -3,11 +3,8 @@
 import { createClient } from "@/utils/supabase/server";
 import { createAuthProvider, createDatabase } from "@/services/providers";
 import type { Profile, SectionResult } from "@/services/types";
+import { getFreeTimeSlots, type ScheduleMeeting } from "@/utils/schedule";
 
-// The grid: Mon–Fri, 8 AM to 8 PM, in 1-hour boxes (5 × 12 = 60 boxes)
-const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"];
-const FIRST_HOUR = 8;
-const LAST_HOUR = 20;
 const SECTION_PAGE_SIZE = 1000;
 
 export type Match = {
@@ -19,36 +16,12 @@ export type Match = {
     sharedFreeSlots: string[];
 };
 
-type Meeting = { days: string[] | null; start_time: string | null; end_time: string | null };
-
 // One row from the query below
 type Row = {
     student_id: string;
     profiles: { full_name: string; avatar_url: string | null } | null;   // NEW: avatar_url
-    sections: { course_code: string; meetings: Meeting[] } | null;       // NEW: course_code
+    sections: { course_code: string; meetings: ScheduleMeeting[] } | null;       // NEW: course_code
 };
-
-// "09:30:00" -> 9.5
-function toHours(time: string): number {
-    const [h, m] = time.split(":").map(Number);
-    return h + m / 60;
-}
-
-// Every 1-hour box a student has class in, as strings like "Tue-9"
-function busySlots(meetings: Meeting[]): Set<string> {
-    const busy = new Set<string>();
-    for (const m of meetings) {
-        if (!m.days || !m.start_time || !m.end_time) continue;
-        const start = toHours(m.start_time);
-        const end = toHours(m.end_time);
-        for (const day of m.days) {
-            for (let hour = FIRST_HOUR; hour < LAST_HOUR; hour++) {
-                if (hour < end && hour + 1 > start) busy.add(`${day}-${hour}`);
-            }
-        }
-    }
-    return busy;
-}
 
 // Other students ranked by how many hours you're both free
 export async function getFreeTimeMatches(): Promise<Match[]> {
@@ -60,7 +33,7 @@ export async function getFreeTimeMatches(): Promise<Match[]> {
     const students = new Map<string, {
         name: string;
         avatarUrl: string | null;
-        meetings: Meeting[];
+        meetings: ScheduleMeeting[];
         courses: Set<string>;                                   // NEW
     }>();
 
@@ -100,20 +73,13 @@ export async function getFreeTimeMatches(): Promise<Match[]> {
 
     const me = students.get(user.id);
     if (!me) return [];
-    const myBusy = busySlots(me.meetings);
+    const myFree = [...getFreeTimeSlots(me.meetings)];
 
     const matches: Match[] = [];
     for (const [id, other] of students) {
         if (id === user.id) continue;
-        const theirBusy = busySlots(other.meetings);
-
-        const shared: string[] = [];
-        for (const day of DAYS) {
-            for (let hour = FIRST_HOUR; hour < LAST_HOUR; hour++) {
-                const slot = `${day}-${hour}`;
-                if (!myBusy.has(slot) && !theirBusy.has(slot)) shared.push(slot);
-            }
-        }
+        const theirFree = getFreeTimeSlots(other.meetings);
+        const shared = myFree.filter((slot) => theirFree.has(slot));
 
         //: courses in both sets
         const sharedCourses = [...me.courses].filter((course) => other.courses.has(course));
