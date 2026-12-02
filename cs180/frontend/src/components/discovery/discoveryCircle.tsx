@@ -225,20 +225,17 @@ export default function DiscoveryCircle({ people, selectedId, onSelect }: Circle
         <section className="min-h-0 min-w-0">
             <div className="mx-auto flex h-full w-full max-w-[520px] flex-col">
                 <div className="flex min-h-0 flex-1 items-start justify-center [container-type:size]">
-                    <div className="@container relative aspect-[471/555] w-[min(100%,84.86cqh)] overflow-hidden rounded-[min(50px,8cqh)] bg-circle-surface">
+                    <div className="@container relative aspect-[471/555] w-[min(100%,84.86cqh)] overflow-hidden rounded-[min(50px,8cqh)] border border-field-border bg-circle-surface">
                         <div
                             ref={scrollRef}
                             role="region"
                             aria-label="Your Circle portraits"
                             tabIndex={0}
-                            className="panel-scrollbar absolute top-0 right-1 bottom-[10%] left-0 overflow-x-hidden overflow-y-auto overscroll-y-contain [&>*+*]:-mt-[8cqw]"
+                            className="panel-scrollbar absolute inset-0 right-1 overflow-x-hidden overflow-y-auto overscroll-y-contain pb-[18cqw] [&>*+*]:-mt-[8cqw]"
                         >
                             {groups}
                         </div>
-                        {groups.length > 1 && (
-                            <div aria-hidden="true" className="pointer-events-none absolute right-4 bottom-[10%] left-0 h-[8%] bg-linear-to-b from-transparent to-circle-surface" />
-                        )}
-                        <p className="absolute inset-x-0 bottom-0 flex h-[10%] items-center justify-center bg-circle-surface text-center text-[5.096cqw] leading-tight text-label">
+                        <p className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex h-[18cqw] items-end justify-center bg-linear-to-b from-transparent via-background/85 to-background pb-[3cqw] text-center text-[clamp(13px,4.5cqw,22px)] leading-tight text-label">
                             click to view schedule
                         </p>
                     </div>
