@@ -1,4 +1,6 @@
+import { UserRoundCheck } from "lucide-react";
 import Calendar, { type CalendarEvent } from "@/components/ui/calendar";
+import { ActionSwapCascadeText } from "@/components/ui/action-swap-cascade";
 import type { FriendStatus } from "@/services/types";
 
 type BannerCalendarProps = {
@@ -12,7 +14,7 @@ type BannerCalendarProps = {
 export default function BannerCalendar({ name, avatarUrl, events, friendStatus = "none", onAdd }: BannerCalendarProps) {
         // What the Add button says and whether it can be clicked
     const addLabel =
-        friendStatus === "friends" ? "Friends ✓"
+        friendStatus === "friends" ? "Friends"
         : friendStatus === "requested" ? "Requested"
         : friendStatus === "incoming" ? "Accept"
         : "Add";
@@ -40,7 +42,10 @@ export default function BannerCalendar({ name, avatarUrl, events, friendStatus =
                         className="flex h-[clamp(18px,17cqh,46px)] min-w-[clamp(52px,46cqh,126px)] items-center justify-center gap-1 whitespace-nowrap rounded-full border border-control-border bg-control-dark px-3 text-[clamp(10px,6.6cqh,18px)] font-medium text-[#fafafa] shadow-[0_3px_12px_#0005] disabled:cursor-default disabled:opacity-60"
                     >
                         {canClick && <img src="/discovery/add.svg" alt="" className="size-[clamp(12px,9cqh,24px)]" />}
-                        {addLabel}
+                        <ActionSwapCascadeText value={friendStatus}>{addLabel}</ActionSwapCascadeText>
+                        {friendStatus === "friends" && (
+                            <UserRoundCheck aria-hidden="true" className="size-[1em] shrink-0" />
+                        )}
                     </button>
                     <div className="mt-0.5 flex items-center gap-2">
                                                 <p className="text-[clamp(14px,13.2cqh,36px)] font-semibold leading-none text-white">
