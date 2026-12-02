@@ -10,30 +10,35 @@ import type {
     SectionResult,
     ClubOption,
     Contacts,
+    ProfileContacts,
     FriendRequest,
     Friend,
-    FriendStatus
+    FriendStatus,
+    FriendRequestRecord
 } from "../types";
 
 export class FakeDatabase implements IDatabase {
-        private contacts = new Map<string, Contacts>();
+        private contacts = new Map<string, ProfileContacts>();
 
-        private friendRequests: { sender_id: string; receiver_id: string; status: "pending" | "accepted"; created_at: string }[] = [];
+        private friendRequests: FriendRequestRecord[] = [];
     private profiles: Profile[] = [
         {
             id: "user-1",
             email: "student1@ucr.edu",
-            full_name: "Alex Smith"
+            full_name: "Alex Smith",
+            avatar_url: null
         },
         {
             id: "user-2",
             email: "student2@ucr.edu",
-            full_name: "Jordan Lee"
+            full_name: "Jordan Lee",
+            avatar_url: null
         },
         {
             id: "user-3",
             email: "student3@ucr.edu",
-            full_name: "Taylor Brown"
+            full_name: "Taylor Brown",
+            avatar_url: null
         }
     ];
     
@@ -490,15 +495,22 @@ export class FakeDatabase implements IDatabase {
     }
 
     //contacts 
+    async getContacts(userId: string): Promise<Contacts | null> {
+        const row = this.contacts.get(userId);
+        if (!row) return null;
 
-        async getContacts(userId: string): Promise<Contacts | null> {
-        return this.contacts.get(userId) ?? null;
+        const { instagram, discord, phone, snapchat } = row;
+        return { instagram, discord, phone, snapchat };
     }
 
     async saveContacts(userId: string, contacts: Contacts): Promise<void> {
-        this.contacts.set(userId, { ...contacts });
+        this.contacts.set(userId, {
+            id: userId,
+            ...contacts,
+            updated_at: new Date().toISOString(),
+        });
     }
-
+    
 // friend requests 
         private findPair(a: string, b: string) {
         return this.friendRequests.find(
@@ -527,10 +539,13 @@ export class FakeDatabase implements IDatabase {
     }
 
     async getFriendStatus(userId: string, otherId: string): Promise<FriendStatus> {
-        const r = this.findPair(userId, otherId);
-        if (!r) return "none";
-        if (r.status === "accepted") return "friends";
-        return r.sender_id === userId ? "requested" : "incoming";
+        const request = this.findPair(userId, otherId);
+
+        if (!request) return "none";
+        if (request.status === "accepted") return "friends";
+        if (request.status === "declined") return "declined";
+
+        return request.sender_id === userId ? "requested" : "incoming";
     }
 
     async getIncomingRequests(userId: string): Promise<FriendRequest[]> {
@@ -560,6 +575,16 @@ export class FakeDatabase implements IDatabase {
                     contacts: this.contacts.get(id) ?? null,
                 };
             });
+    }
+
+    async declineFriendRequest(receiverId: string, senderId: string): Promise<void> {
+        const request = this.friendRequests.find(
+            (r) => r.sender_id === senderId && r.receiver_id === receiverId
+        );
+
+        if (request?.status === "pending") {
+            request.status = "declined";
+        }
     }
 }
 

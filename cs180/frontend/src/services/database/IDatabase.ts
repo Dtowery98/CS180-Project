@@ -32,6 +32,7 @@ export interface IDatabase {
     getFriendStatus(userId: string, otherId: string): Promise<FriendStatus>;
     getIncomingRequests(userId: string): Promise<FriendRequest[]>;
     getFriends(userId: string): Promise<Friend[]>;
+    declineFriendRequest(receiverId: string, senderId: string): Promise<void>;
     // Courses and sections
     searchSections(query: string): Promise<SectionResult[]>;
 
