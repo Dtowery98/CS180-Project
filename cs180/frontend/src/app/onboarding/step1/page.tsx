@@ -1,57 +1,85 @@
 "use client";
 
-// src/app/onboarding/step1.tsx
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import OnboardingNavbar from "@/components/onboardingNav/onboardingNav";
 import PictureUpload from "@/components/pictureUpload/pictureUpload";
 import Button from "@/components/ui/button";
-import { uploadAvatar } from "./actions";
 
 export default function OnboardingPage() {
   const router = useRouter();
-  const [photo, setPhoto] = useState<string | null>(null); // latest cropped photo from the uploader
+  const [photo, setPhoto] = useState<Blob | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
   async function handleContinue() {
-    if (!photo) {
-      router.push("/onboarding/step2"); // no photo picked: same as Skip
-      return;
-    }
+    if (saving) return;
     setSaving(true);
     setError("");
-    const result = await uploadAvatar(photo);
-    setSaving(false);
-    if (result.error) {
-      setError(result.error);
-      return;
+    try {
+      if (photo) {
+        const response = await fetch("/onboarding/step1/avatar", { method: "POST", body: photo });
+        if (!response.ok) {
+          const result = await response.json().catch(() => null);
+          setError(result?.error ?? "Couldn't save your photo. Please try again.");
+          setSaving(false);
+          return;
+        }
+      }
+      router.push("/onboarding/step2");
+    } catch (error) {
+      setError(error instanceof Error && !(error instanceof TypeError)
+        ? error.message
+        : "Couldn't save your photo. Please try again.");
+      setSaving(false);
     }
-    router.push("/onboarding/step2");
   }
 
   return (
-    <main className="flex h-dvh w-full flex-col overflow-hidden bg-background p-4 sm:px-8 sm:py-5">
+    <main className="flex min-h-dvh w-full flex-col bg-background p-4 sm:px-8 sm:py-5">
       <div className="w-full shrink-0 sm:h-10">
         <OnboardingNavbar currentStep={1} totalSteps={5} />
       </div>
-      <section className="mx-auto flex min-h-0 w-full max-w-[860px] flex-1 flex-col items-center gap-2 text-center">
+      <section className="mx-auto flex w-full max-w-[720px] flex-1 flex-col items-center gap-4 text-center">
         <div className="shrink-0">
           <h1 className="text-[clamp(2rem,6dvh,4.5rem)] font-light leading-tight text-foreground">Say Cheese!</h1>
-          <p className="mt-1 text-base text-foreground sm:text-xl">upload a photo</p>
+          <p className="mt-1 text-base text-foreground sm:text-xl">Upload a photo and banner</p>
         </div>
-        <div className="flex min-h-0 w-full flex-1 items-center justify-center">
-          <PictureUpload onPhotoChange={setPhoto} />
+        <div className="relative flex w-full flex-1 flex-col rounded-t-2xl bg-control-dark">
+          <PictureUpload kind="banner" disabled={saving} />
+          <div aria-hidden="true" className="pointer-events-none relative flex flex-1 flex-col px-2 pt-2 pb-3 text-label select-none [--schedule-columns:64px_repeat(5,minmax(0,1fr))] sm:px-4 sm:[--schedule-columns:84px_repeat(5,minmax(0,1fr))]">
+            <div className="grid h-[33px] shrink-0 grid-cols-(--schedule-columns) items-center border-b border-[#333]">
+              <span className="text-left text-xs sm:text-sm">Time</span>
+              {["Mon", "Tue", "Wed", "Thu", "Fri"].map((day) => (
+                <span key={day} className="text-sm font-bold text-white sm:text-base">{day}</span>
+              ))}
+            </div>
+            <div className="relative min-h-32 flex-1">
+              <div className="absolute -inset-x-2 top-0 bottom-[calc(-2.25rem-clamp(88px,14dvh,120px))] grid grid-rows-6 bg-control-dark px-2 pt-1 sm:-inset-x-4 sm:px-4">
+                {["9:00 AM", "10:00 AM", "11:00 AM", "12:00 PM", "1:00 PM", "2:00 PM"].map((time) => (
+                  <div key={time} className="grid grid-cols-(--schedule-columns)">
+                    <span className="pt-1 pr-2 text-right text-[11px] whitespace-nowrap tabular-nums sm:text-[13.5px]">{time}</span>
+                    {Array.from({ length: 5 }, (_, day) => (
+                      <span key={day} className="border-b border-l border-field-border" />
+                    ))}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+          <PictureUpload kind="photo" disabled={saving} onApply={setPhoto} />
         </div>
-        <div className="flex w-full max-w-[520px] shrink-0 flex-col gap-2">
-          {error && <p className="text-sm text-red-500">{error}</p>}
-          <Button
-            text={saving ? "Saving..." : "Continue"}
+        <div className="relative isolate flex w-full shrink-0 flex-col items-center gap-2 before:pointer-events-none before:absolute before:inset-x-0 before:-top-14 before:bottom-0 before:-z-10 before:bg-linear-to-b before:from-transparent before:via-background/55 before:via-65% before:to-background">
+          {error && <p role="alert" className="text-sm text-red-500">{error}</p>}
+          <button
+            type="button"
             onClick={handleContinue}
             disabled={saving}
-            className="h-[clamp(44px,7dvh,60px)] w-full rounded-full bg-control-light text-base text-control-ink sm:text-xl"
-          />
-          <Button text="Skip" href="/onboarding/step2" className="h-[clamp(44px,7dvh,60px)] w-full rounded-full border border-control-border bg-control-dark text-base text-foreground sm:text-xl" />
+            className="h-[clamp(44px,7dvh,60px)] w-full max-w-[520px] cursor-pointer rounded-full bg-control-light text-base text-control-ink disabled:opacity-70 sm:text-xl"
+          >
+            {saving ? "Saving..." : "Continue"}
+          </button>
+          <Button text="Skip" href="/onboarding/step2" className="h-[clamp(44px,7dvh,60px)] w-full max-w-[520px] rounded-full border border-control-border bg-control-dark text-base text-foreground sm:text-xl" />
         </div>
       </section>
     </main>
