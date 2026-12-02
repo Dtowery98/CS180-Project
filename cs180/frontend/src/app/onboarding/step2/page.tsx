@@ -1,13 +1,16 @@
 ﻿"use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Image from "next/image";
+import NumberFlow from "@number-flow/react";
+import Lenis from "lenis";
+import { getMyProfile } from "@/app/matches/actions";
 import Logo from "@/components/logo";
 import Button from "@/components/ui/button";
 import Calendar from "@/components/ui/calendar";
 import type { SectionResult } from "@/services/types";
-import { sectionKey, sectionsToEvents } from "@/utils/schedule";
+import { getFreeTimeSlots, sectionKey, sectionsToEvents } from "@/utils/schedule";
 import { addSection, getMySections, removeSection } from "./actions";
 import styles from "./schedule.module.css";
 
@@ -17,15 +20,35 @@ const assets = "/onboarding/schedule";
 const ClassSearch = dynamic(() => import("@/components/classSearch/classSearch"), { ssr: false });
 
 export default function OnboardingPage() {
-  const [sections, setSections] = useState<SectionResult[]>([]);
+  const scrollRef = useRef<HTMLElement>(null);
+  const [savedSections, setSections] = useState<SectionResult[] | null>(null);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  const sections = savedSections ?? [];
+
+  useEffect(() => {
+    const wrapper = scrollRef.current;
+    if (!wrapper) return;
+    const scroll = new Lenis({
+      wrapper,
+      content: wrapper.firstElementChild ?? wrapper,
+      autoRaf: true,
+      respectReducedMotion: true,
+      allowNestedScroll: true,
+    });
+    return () => scroll.destroy();
+  }, []);
 
   useEffect(() => {
     getMySections()
       .then(setSections)
       .catch(() => setError("Couldn’t load your classes."))
       .finally(() => setBusy(false));
+
+    getMyProfile()
+      .then((profile) => setAvatarUrl(profile?.avatar_url ?? null))
+      .catch(() => setAvatarUrl(null));
   }, []);
 
   async function addSections(items: SectionResult[]) {
@@ -41,7 +64,7 @@ export default function OnboardingPage() {
           setError(result.error);
           return false;
         }
-        setSections((current) => [...current, section]);
+        setSections((current) => [...(current ?? []), section]);
       }
       return true;
     } catch {
@@ -63,9 +86,9 @@ export default function OnboardingPage() {
         return;
       }
       const removedCrns = new Set(result.removedCrns);
-      setSections((current) => current.filter((item) =>
+      setSections((current) => current?.filter((item) =>
         item.term_code !== section.term_code || !removedCrns.has(item.crn)
-      ));
+      ) ?? null);
     } catch {
       setError("Couldn’t update your schedule.");
     } finally {
@@ -73,6 +96,7 @@ export default function OnboardingPage() {
     }
   }
 
+  const freeHours = savedSections ? getFreeTimeSlots(sections.flatMap((section) => section.meetings)).size : 0;
   const events = sections.flatMap((section, index) =>
     sectionsToEvents([section], index).map((event) => ({
       ...event,
@@ -82,7 +106,8 @@ export default function OnboardingPage() {
   );
 
   return (
-    <main className={styles.page}>
+    <main ref={scrollRef} className={`${styles.page} panel-scrollbar`}>
+      <div>
       <header className={styles.header}>
         <div className={styles.headerTitleRow}>
           <Logo variant="schedule" className={styles.brand} />
@@ -96,17 +121,27 @@ export default function OnboardingPage() {
         <div className={styles.headerControls}>
           <div className={styles.freeTimeGuide}>
             <div className={styles.freeTimeLabel}>
-              <strong>Mark your free time</strong>
+              <strong className={savedSections === null ? "invisible" : undefined}>
+                <NumberFlow value={freeHours} className="tabular-nums" />
+                {freeHours === 1 ? " free hour this week" : " free hours this week"}
+              </strong>
               <span className={styles.freeTimeBadge}>
                 <Image src={`${assets}/free-time.svg`} alt="" width={15} height={15} />
                 Free time
                 <span className={styles.pointer} aria-hidden="true">
                   <Image src={`${assets}/pointer.svg`} alt="" width={18} height={18} />
-                  <Image src={`${assets}/profile.png`} alt="" width={25} height={23} />
+                  <Image
+                    src={avatarUrl ?? "/Circular-visual-01.svg"}
+                    alt=""
+                    width={25}
+                    height={25}
+                    unoptimized
+                    className={styles.avatar}
+                  />
                 </span>
               </span>
             </div>
-            <p>Click any empty cell to mark it as free.</p>
+            <p>Empty cells show others when you’re free.</p>
           </div>
           <div className={styles.search}>
             <ClassSearch
@@ -123,6 +158,7 @@ export default function OnboardingPage() {
       <footer className={styles.footer}>
         <Button text="Continue" href="/onboarding/step3" className={styles.continue} />
       </footer>
+      </div>
     </main>
   );
 }

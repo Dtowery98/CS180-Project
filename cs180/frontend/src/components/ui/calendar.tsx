@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import Image from "next/image";
-import NumberFlow from "@number-flow/react";
 import Lenis from "lenis";
 import styles from "@/app/onboarding/step2/schedule.module.css";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 // ---- Types ------------------------------------------------------------
 type Day = "Mon" | "Tue" | "Wed" | "Thu" | "Fri";
@@ -26,13 +26,6 @@ interface CalendarProps {
   fillHeight?: boolean;
   scheduleMode?: boolean;
 }
-
-type FreeTime = Pick<CalendarEvent, "id" | "day" | "start" | "end" | "title"> & { spots: number };
-type FreeTimeDraft = Omit<FreeTime, "end"> & {
-  anchor: number;
-  end: number | null;
-  focusField: "title" | "start" | "end";
-};
 
 // ---- Layout constants -------------------------------------------------
 const DAYS: Day[] = ["Mon", "Tue", "Wed", "Thu", "Fri"];
@@ -101,72 +94,50 @@ function layoutDayEvents(events: CalendarEvent[], day: Day, rowHeight: number, i
   });
 }
 
-function eventLabel(event: CalendarEvent) {
-  return [event.title, formatRange(event.start, event.end), event.location].filter(Boolean).join("\n");
+function CalendarEventBlock({ event, position, top, height }: {
+  event: CalendarEvent;
+  position: CSSProperties;
+  top: number;
+  height: number;
+}) {
+  const time = formatRange(event.start, event.end);
+
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={<div tabIndex={0} role="group" aria-label={event.title} />}
+        className={`${styles.classBlock} ${event.color}`}
+        style={{ ...position, top, height }}
+      >
+        <strong className={event.onRemove ? styles.removableTitle : undefined}>{event.title}</strong>
+        {/* The block has 1px of top padding, a 15px title and 13px detail rows. */}
+        {height >= 29 && <div>{time}</div>}
+        {height >= 42 && event.location && <div>{event.location}</div>}
+        {event.onRemove && (
+          <button type="button" className={styles.removeClass} aria-label={`Remove ${event.title}`} onClick={event.onRemove}>
+            <Image src={`${assets}/class-close.svg`} alt="" width={13} height={13} />
+          </button>
+        )}
+      </TooltipTrigger>
+      <TooltipContent className="block wrap-anywhere">
+        <div className="font-semibold">{event.title}</div>
+        <div>{time}</div>
+        {event.location && <div>{event.location}</div>}
+      </TooltipContent>
+    </Tooltip>
+  );
 }
 
 // ---- Component --------------------------------------------------------
 export default function Calendar({ initialEvents = [], extraEvents = [], fillHeight = false, scheduleMode = false }: CalendarProps) {
   const [startingEvents] = useState(initialEvents);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const [freeTime, setFreeTime] = useState<FreeTime[]>([]);
-  const [freeDraft, setFreeDraft] = useState<FreeTimeDraft | null>(null);
-  const [details, setDetails] = useState<string | null>(null);
-  const cardRef = useRef<HTMLDivElement>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
   const allEvents = [...startingEvents, ...extraEvents];
   const scheduleStart = Math.min(SCHEDULE_START, ...allEvents.map((event) => Math.floor(event.start)));
   const scheduleEnd = Math.max(SCHEDULE_END, ...allEvents.map((event) => Math.ceil(event.end)));
   const scheduleHours = scheduleStart === SCHEDULE_START && scheduleEnd === SCHEDULE_END
     ? SCHEDULE_HOURS
     : Array.from({ length: scheduleEnd - scheduleStart }, (_, index) => scheduleStart + index);
-  const scheduleEvents = [...allEvents, ...freeTime];
-
-  function nextEventStart(day: Day, id: string, start: number) {
-    return Math.min(scheduleEnd, ...scheduleEvents
-      .filter((event) => event.day === day && event.id !== id && event.start > start)
-      .map((event) => event.start));
-  }
-
-  function editFreeTime(slot: FreeTime, focusField: FreeTimeDraft["focusField"] = "title") {
-    setFreeDraft({ ...slot, anchor: slot.start, focusField });
-    setDetails(null);
-  }
-
-  const draftStart = freeDraft?.start ?? 0;
-  const nextEvent = freeDraft ? nextEventStart(freeDraft.day, freeDraft.id, draftStart) : scheduleEnd;
-  const draftEnd = freeDraft?.end ?? Math.min(draftStart + 1, nextEvent);
-  const validDraft = Boolean(freeDraft?.title.trim()) && draftEnd > draftStart &&
-    !scheduleEvents.some((event) => event.day === freeDraft?.day && event.id !== freeDraft.id &&
-      draftStart < event.end && draftEnd > event.start);
-
-  useEffect(() => {
-    if (!freeDraft && !details) return;
-    function dismiss(event: PointerEvent) {
-      if (cardRef.current?.contains(event.target as Node) || triggerRef.current?.contains(event.target as Node)) return;
-      if (freeDraft && validDraft) {
-        const { id, day, title, spots } = freeDraft;
-        const slot = { id, day, title: title.trim(), spots, start: draftStart, end: draftEnd };
-        setFreeTime((current) => current.some((item) => item.id === id)
-          ? current.map((item) => item.id === id ? slot : item)
-          : [...current, slot]);
-      }
-      setFreeDraft(null);
-      setDetails(null);
-    }
-    function escape(event: KeyboardEvent) {
-      if (event.key !== "Escape") return;
-      setFreeDraft(null);
-      setDetails(null);
-      triggerRef.current?.focus();
-    }
-    document.addEventListener("pointerdown", dismiss);
-    document.addEventListener("keydown", escape);
-    return () => {
-      document.removeEventListener("pointerdown", dismiss);
-      document.removeEventListener("keydown", escape);
-    };
-  }, [freeDraft, details, validDraft, draftStart, draftEnd]);
 
   // Center the 7 AM – 8 PM range in the visible window on first render.
   useEffect(() => {
@@ -185,13 +156,8 @@ export default function Calendar({ initialEvents = [], extraEvents = [], fillHei
   }, [scheduleMode]);
 
   if (scheduleMode) {
-    const calendarHeight = scheduleHours.length * SCHEDULE_ROW_HEIGHT;
-    const quarterHours = Array.from(
-      { length: (scheduleEnd - scheduleStart) * 4 + 1 },
-      (_, index) => scheduleStart + index / 4,
-    );
     return (
-      <div className={styles.calendarScroll}>
+      <div className={`${styles.calendarScroll} panel-scrollbar`}>
         <div className={styles.calendar}>
           <div className={styles.calendarHead}>
             <span>Time</span>
@@ -201,192 +167,20 @@ export default function Calendar({ initialEvents = [], extraEvents = [], fillHei
             <div className={styles.hourLabels}>
               {[...scheduleHours, scheduleEnd].map((hour) => <div key={hour}>{formatHour(hour)}</div>)}
             </div>
-            {DAYS.map((day, index) => {
-              const editing = freeDraft?.day === day ? freeDraft : null;
-              const active = freeTime.find((slot) => slot.day === day && slot.id === details);
-              const anchor = editing?.start ?? active?.start;
-              const anchorTop = anchor === undefined ? 0 : (anchor - scheduleStart) * SCHEDULE_ROW_HEIGHT + 2;
-              const cardTop = Math.min(anchorTop, calendarHeight - 136);
-              const arrowTop = anchorTop - cardTop + Math.min(59, (calendarHeight - anchorTop) / 2);
-              const savedSlots = freeTime.filter((slot) => slot.day === day);
-              const visibleSlots = editing
-                ? [...savedSlots.filter((slot) => slot.id !== editing.id), {
-                    ...editing, title: editing.title.trim() || "Free time", end: draftEnd,
-                  }]
-                : savedSlots;
-              return (
-                <div key={day} className={styles.day}>
-                  {scheduleHours.map((hour) => {
-                    const occupied = scheduleEvents.some((event) =>
-                      event.day === day && hour < event.end && hour + 1 > event.start);
-                    return (
-                      <button
-                        key={hour}
-                        type="button"
-                        ref={editing?.anchor === hour && !freeTime.some((slot) => slot.id === editing.id) ? triggerRef : undefined}
-                        className={styles.hour}
-                        disabled={occupied}
-                        aria-label={`Mark ${day} ${formatHour(hour)} as free`}
-                        onClick={() => {
-                          setDetails(null);
-                          setFreeDraft({ id: crypto.randomUUID(), day, anchor: hour, start: hour, end: null, title: "", spots: 0, focusField: "title" });
-                        }}
-                      />
-                    );
-                  })}
-                  {layoutDayEvents(allEvents, day, SCHEDULE_ROW_HEIGHT, 6).map(({ event, position }) => (
-                    <div
-                      key={event.id}
-                      className={`${styles.classBlock} ${event.color}`}
-                      title={eventLabel(event)}
-                      style={{
-                        ...position,
-                        top: (event.start - scheduleStart) * SCHEDULE_ROW_HEIGHT + 2,
-                        height: Math.max(MIN_EVENT_HEIGHT, (event.end - event.start) * SCHEDULE_ROW_HEIGHT - 4),
-                      }}
-                    >
-                      <strong>{event.title}</strong>
-                      <div>{formatHour(event.start)}–{formatHour(event.end)}</div>
-                      {event.location && <div>{event.location}</div>}
-                      {event.onRemove && (
-                        <button type="button" className={styles.removeClass} aria-label={`Remove ${event.title}`} onClick={event.onRemove}>
-                          <Image src={`${assets}/class-close.svg`} alt="" width={13} height={13} />
-                        </button>
-                      )}
-                    </div>
-                  ))}
-                  {visibleSlots.map((slot) => {
-                    const selected = slot.id === active?.id || slot.id === editing?.id;
-                    const draftOnly = slot.id === editing?.id && !savedSlots.some((saved) => saved.id === slot.id);
-                    const top = (slot.start - scheduleStart) * SCHEDULE_ROW_HEIGHT + 2;
-                    const height = Math.max(22, (slot.end - slot.start) * SCHEDULE_ROW_HEIGHT - 4);
-                    return (
-                      <button
-                        key={slot.id}
-                        ref={selected && !draftOnly ? triggerRef : undefined}
-                        type="button"
-                        className={styles.freeBlock}
-                        data-selected={selected}
-                        disabled={draftOnly}
-                        style={{
-                          top,
-                          height: selected ? Math.min(Math.max(115, height), calendarHeight - top) : height,
-                        }}
-                        aria-label={`${slot.title}, ${formatHour(slot.start)} to ${formatHour(slot.end)}, ${slot.spots} spots`}
-                        aria-expanded={selected}
-                        onClick={() => {
-                          if (slot.id === active?.id) {
-                            editFreeTime(slot);
-                          } else if (slot.id !== editing?.id) {
-                            setDetails(slot.id);
-                          }
-                        }}
-                      >
-                        <span className={styles.freePattern} aria-hidden="true">
-                          {[0, 1, 2].map((row) => (
-                            <span key={row}>{[0, 1, 2, 3, 4].map((column) => <span key={column} />)}</span>
-                          ))}
-                        </span>
-                        <strong>{slot.title}</strong>
-                        <span className={styles.freeBlockMeta}>
-                          {formatRange(slot.start, slot.end)}
-                          <span className={styles.freeBlockSpots}>
-                            <Image src={`${assets}/spots.svg`} alt="" width={24} height={24} />
-                            {slot.spots} spots
-                          </span>
-                        </span>
-                      </button>
-                    );
-                  })}
-                  {anchor !== undefined && (
-                    <div
-                      ref={cardRef}
-                      className={styles.freeCard}
-                      data-side={index >= 3 ? "left" : index === 2 ? "narrow-left" : "right"}
-                      style={{ top: cardTop }}
-                      role="group"
-                      aria-label={editing ? "Edit free time" : "Free time details"}
-                    >
-                      <span className={styles.freeCardArrow} style={{ top: arrowTop }} aria-hidden="true">→</span>
-                      <button type="button" className={styles.closeCard} aria-label="Close free time" onClick={() => {
-                        setFreeDraft(null);
-                        setDetails(null);
-                        triggerRef.current?.focus();
-                      }}>
-                        <Image src={`${assets}/close.svg`} alt="" width={16} height={16} />
-                      </button>
-                      <div className={styles.cardTitle}>
-                        <Image src={`${assets}/hand.svg`} alt="" width={18} height={18} />
-                        {editing ? (
-                          <input autoFocus={editing.focusField === "title"} aria-label="Meetup Name" placeholder="Meetup Name" value={editing.title}
-                            onChange={(event) => setFreeDraft({ ...editing, title: event.target.value })} />
-                        ) : active && (
-                          <button type="button" aria-label={`Edit ${active.title}`} onClick={() => editFreeTime(active)}>
-                            {active.title}
-                          </button>
-                        )}
-                      </div>
-                      <div className={styles.cardTimes} data-editing={Boolean(editing)}>
-                        <label>
-                          <Image src={`${assets}/clock.svg`} alt="" width={13} height={13} />
-                          {editing ? (
-                            <select autoFocus={editing.focusField === "start"} aria-label="Start time" value={editing.start} required
-                              onChange={(event) => {
-                                const start = Number(event.target.value);
-                                const limit = nextEventStart(day, editing.id, start);
-                                const end = editing.end !== null && editing.end > start && editing.end <= limit ? editing.end : null;
-                                setFreeDraft({ ...editing, start, end });
-                              }}>
-                              {quarterHours.slice(0, -1).map((hour) => (
-                                <option key={hour} value={hour} disabled={scheduleEvents.some((event) =>
-                                  event.day === day && event.id !== editing.id && hour >= event.start && hour < event.end
-                                )}>
-                                  {formatHour(hour)}
-                                </option>
-                              ))}
-                            </select>
-                          ) : active && (
-                            <button type="button" aria-label={`Edit start time, ${formatHour(active.start)}`} onClick={() => editFreeTime(active, "start")}>
-                              {formatHour(active.start)}
-                            </button>
-                          )}
-                        </label>
-                        <span aria-hidden="true">→</span>
-                        <label>
-                          {editing ? (
-                            <select autoFocus={editing.focusField === "end"} aria-label="End time" value={editing.end ?? ""} required
-                              onChange={(event) => setFreeDraft({ ...editing, end: Number(event.target.value) })}>
-                              <option value="" disabled>End</option>
-                              {quarterHours.filter((hour) => hour > draftStart && hour <= nextEvent)
-                                .map((hour) => <option key={hour} value={hour}>{formatHour(hour)}</option>)}
-                            </select>
-                          ) : active && (
-                            <button type="button" aria-label={`Edit end time, ${formatHour(active.end)}`} onClick={() => editFreeTime(active, "end")}>
-                              {formatHour(active.end)}
-                            </button>
-                          )}
-                        </label>
-                      </div>
-                      <div className={styles.cardSpots} data-editing={Boolean(editing)}>
-                        <span><Image src={`${assets}/spots.svg`} alt="" width={24} height={24} /> Spots</span>
-                        {editing ? (
-                          <>
-                            <button type="button" aria-label="Add a spot" onClick={() => setFreeDraft({ ...editing, spots: editing.spots + 1 })}>
-                              <Image src={`${assets}/plus.svg`} alt="" width={24} height={24} />
-                            </button>
-                            <NumberFlow value={editing.spots} />
-                            <button type="button" aria-label="Remove a spot" disabled={!editing.spots}
-                              onClick={() => setFreeDraft({ ...editing, spots: editing.spots - 1 })}>
-                              <Image src={`${assets}/minus.svg`} alt="" width={24} height={24} />
-                            </button>
-                          </>
-                        ) : active && <span>{active.spots}</span>}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
+            {DAYS.map((day) => (
+              <div key={day} className={styles.day}>
+                {scheduleHours.map((hour) => <div key={hour} className={styles.hour} />)}
+                {layoutDayEvents(allEvents, day, SCHEDULE_ROW_HEIGHT, 6).map(({ event, position }) => (
+                  <CalendarEventBlock
+                    key={event.id}
+                    event={event}
+                    position={position}
+                    top={(event.start - scheduleStart) * SCHEDULE_ROW_HEIGHT + 2}
+                    height={Math.max(MIN_EVENT_HEIGHT, (event.end - event.start) * SCHEDULE_ROW_HEIGHT - 2)}
+                  />
+                ))}
+              </div>
+            ))}
           </div>
         </div>
       </div>
@@ -434,23 +228,14 @@ export default function Calendar({ initialEvents = [], extraEvents = [], fillHei
 
               {/* Layer 2: events, positioned over the slots they cover */}
               {layoutDayEvents(allEvents, day, ROW_HEIGHT, 4)
-                .map(({ event: ev, position }) => (
-                  <div
-                    key={ev.id}
-                    className={`absolute overflow-hidden rounded-md px-2 py-1 text-xs leading-tight ${ev.color}`}
-                    title={eventLabel(ev)}
-                    style={{
-                      ...position,
-                      top: (ev.start - firstHour) * ROW_HEIGHT + 4,
-                      height: Math.max(MIN_EVENT_HEIGHT, (ev.end - ev.start) * ROW_HEIGHT - 8),
-                    }}
-                  >
-                    <div className="truncate font-bold">{ev.title}</div>
-                    <div className="truncate">
-                      {formatHour(ev.start)}–{formatHour(ev.end)}
-                    </div>
-                    {ev.location && <div className="truncate">{ev.location}</div>}
-                  </div>
+                .map(({ event, position }) => (
+                  <CalendarEventBlock
+                    key={event.id}
+                    event={event}
+                    position={position}
+                    top={(event.start - firstHour) * ROW_HEIGHT + 2}
+                    height={Math.max(MIN_EVENT_HEIGHT, (event.end - event.start) * ROW_HEIGHT - 4)}
+                  />
                 ))}
             </div>
           ))}

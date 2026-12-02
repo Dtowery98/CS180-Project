@@ -3,9 +3,6 @@
 /**
  * FileUpload — circular avatar uploader with zoom, pan, rotate and crop.
  *
- * Self-contained version: no shadcn/ui, react-dropzone or lucide-react needed.
- * Requirements: React 19, TypeScript 5, Tailwind CSS v4 (default utilities only).
- *
  * Usage:
  *   import FileUpload from "@/components/shadcn-space/file-upload/file-upload-05";
  *   <FileUpload />
@@ -26,6 +23,7 @@ import {
 } from "react";
 import SlimeOrb from "./blob";
 import { Pencil } from "lucide-react";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 /* ------------------------------------------------------------------ */
 /* Constants                                                           */
@@ -415,15 +413,17 @@ export default function FileUpload({ onPhotoChange }: { onPhotoChange?: (photo: 
                 />
                 <div className="pointer-events-none absolute inset-0 rounded-full border-white" style={{ borderWidth: Math.max(4, frameSize / 36) }} />
               </div>
-              <button
-                type="button"
-                onClick={openFilePicker}
-                aria-label="Edit photo"
-                title="Choose a new photo"
-                className="absolute bottom-[14.65%] right-[14.65%] flex size-11 translate-x-1/2 translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-4 border-background bg-white text-control-ink shadow-md transition-colors hover:bg-neutral-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-              >
-                <Pencil className="size-4" aria-hidden="true" />
-              </button>
+              <Tooltip>
+                <TooltipTrigger
+                  type="button"
+                  onClick={openFilePicker}
+                  aria-label="Edit photo"
+                  className="absolute bottom-[14.65%] right-[14.65%] flex size-11 translate-x-1/2 translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-4 border-background bg-white text-control-ink shadow-md transition-colors hover:bg-neutral-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                >
+                  <Pencil className="size-4" aria-hidden="true" />
+                </TooltipTrigger>
+                <TooltipContent>Choose a new photo</TooltipContent>
+              </Tooltip>
               </div>
             </div>
             <div className="mx-auto flex w-full max-w-[440px] items-center gap-2 px-1">
@@ -447,20 +447,22 @@ export default function FileUpload({ onPhotoChange }: { onPhotoChange?: (photo: 
                 </label>
                 <ZoomIcon className="size-9 shrink-0 text-[#96969E]" />
               </div>
-              <Button
-                variant="ghost"
-                aria-label="Rotate photo clockwise"
-                title="Rotate photo clockwise"
-                className="size-11 shrink-0 px-2 text-[#96969E]"
-                onClick={() => {
-                  const newRotation = rotation + 90;
-                  setpfpAnimate(true);
-                  setRotation(newRotation);
-                  setOffset(clampHelper(offset.x, offset.y, zoom, newRotation));
-                }}
-              >
-                <RotateIcon className="size-8" />
-              </Button>
+              <Tooltip>
+                <TooltipTrigger
+                  render={<Button variant="ghost" />}
+                  aria-label="Rotate photo clockwise"
+                  className="size-11 shrink-0 px-2 text-[#96969E]"
+                  onClick={() => {
+                    const newRotation = rotation + 90;
+                    setpfpAnimate(true);
+                    setRotation(newRotation);
+                    setOffset(clampHelper(offset.x, offset.y, zoom, newRotation));
+                  }}
+                >
+                  <RotateIcon className="size-8" />
+                </TooltipTrigger>
+                <TooltipContent>Rotate photo clockwise</TooltipContent>
+              </Tooltip>
             </div>
           </div>
         )}

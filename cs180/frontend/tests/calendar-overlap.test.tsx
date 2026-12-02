@@ -48,3 +48,19 @@ test("reuses lanes within a conflict and keeps each remove button available", ()
   fireEvent.click(screen.getByRole("button", { name: "Remove Last" }));
   expect(onRemove).toHaveBeenCalledTimes(1);
 });
+
+test.each([true, false])("fits a room line in a 50-minute block and exposes it for shorter classes (schedule mode: %s)", async (scheduleMode) => {
+  render(<Calendar scheduleMode={scheduleMode} extraEvents={[
+    event("CS 175", 16, 16 + 50 / 60, { location: "UG Teaching Learning Facility 0403" }),
+    event("CS 180", 17, 17.5, { location: "Engineering Building" }),
+  ]} />);
+
+  const regularClass = block("CS 175");
+  expect(regularClass).toHaveTextContent("UG Teaching Learning Facility 0403");
+  expect(parseFloat(regularClass.style.height)).toBeGreaterThanOrEqual(42);
+
+  const shortClass = screen.getByRole("group", { name: "CS 180" });
+  expect(shortClass).not.toHaveTextContent("Engineering Building");
+  fireEvent.focus(shortClass);
+  expect(await screen.findByRole("tooltip")).toHaveTextContent(/5:00.*5:30 PM.*Engineering Building/);
+});

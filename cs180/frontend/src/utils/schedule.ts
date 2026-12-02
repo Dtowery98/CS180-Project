@@ -2,6 +2,13 @@ import type { CalendarEvent } from "@/components/ui/calendar";
 import type { SectionResult } from "@/services/types"
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"] as const;
+const FREE_TIME_START = 8;
+const FREE_TIME_END = 20;
+const FREE_TIME_SLOTS = WEEKDAYS.flatMap((day) =>
+  Array.from({ length: FREE_TIME_END - FREE_TIME_START }, (_, index) => `${day}-${FREE_TIME_START + index}`)
+);
+export type ScheduleMeeting = Pick<SectionResult["meetings"][number], "days" | "start_time" | "end_time">;
+
 export const SCHEDULE_EVENT_COLORS = [
   "bg-schedule-blue text-schedule-ink",
   "bg-schedule-tomato text-schedule-ink",
@@ -53,6 +60,21 @@ export function linkedSections(lecture: SectionResult, sections: SectionResult[]
 function toHours(time: string): number {
   const [h, m] = time.split(":").map(Number);
   return h + m / 60;
+}
+
+export function getFreeTimeSlots(meetings: ScheduleMeeting[]): Set<string> {
+  const free = new Set(FREE_TIME_SLOTS);
+  for (const { days, start_time, end_time } of meetings) {
+    if (!days || !start_time || !end_time) continue;
+    const start = toHours(start_time);
+    const end = toHours(end_time);
+    for (const day of days) {
+      for (let hour = FREE_TIME_START; hour < FREE_TIME_END; hour++) {
+        if (hour < end && hour + 1 > start) free.delete(`${day}-${hour}`);
+      }
+    }
+  }
+  return free;
 }
 
 // 1 calendar event per classs meeting per weekday
