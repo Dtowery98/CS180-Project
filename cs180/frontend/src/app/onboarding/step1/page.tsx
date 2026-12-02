@@ -44,7 +44,7 @@ export default function OnboardingPage() {
           <h1 className="text-[clamp(2rem,6dvh,4.5rem)] font-light leading-tight text-foreground">Say Cheese!</h1>
           <p className="mt-1 text-base text-foreground sm:text-xl">Upload a photo and banner</p>
         </div>
-        <div className="relative flex w-full flex-1 flex-col rounded-2xl bg-control-dark">
+        <div className="group/card relative flex w-full flex-1 flex-col rounded-t-2xl bg-control-dark has-[input[type=range]]:rounded-b-2xl">
           <label className="group relative block aspect-[3/1] max-h-[25dvh] shrink-0 cursor-pointer overflow-hidden rounded-t-2xl focus-within:outline-2 focus-within:outline-offset-2">
             <input
               type="file"
@@ -68,7 +68,7 @@ export default function OnboardingPage() {
             </span>
             <UploadPlus />
           </label>
-          <div aria-hidden="true" className="pointer-events-none flex flex-1 flex-col px-2 pt-2 pb-3 text-xs text-foreground/50 select-none sm:px-4">
+          <div aria-hidden="true" className="pointer-events-none relative flex flex-1 flex-col px-2 pt-2 pb-3 text-xs text-foreground/50 select-none sm:px-4">
             <div className="grid shrink-0 grid-cols-[52px_repeat(5,minmax(0,1fr))] border-b border-foreground/10 py-2 sm:grid-cols-[72px_repeat(5,minmax(0,1fr))]">
               {["Time", "Mon", "Tue", "Wed", "Thu", "Fri"].map((label) => <span key={label}>{label}</span>)}
             </div>
@@ -78,10 +78,18 @@ export default function OnboardingPage() {
                 <span className="border-b border-l border-foreground/10" />
               </div>
             ))}
+            <div className="absolute inset-x-0 top-[calc(100%-0.75rem)] grid h-[calc(2.25rem+clamp(88px,14dvh,120px))] grid-rows-2 bg-control-dark px-2 group-has-[input[type=range]]/card:hidden sm:px-4">
+              {["1 PM", "2 PM"].map((time) => (
+                <div key={time} className="grid grid-cols-[52px_1fr] sm:grid-cols-[72px_1fr]">
+                  <span className="py-2">{time}</span>
+                  <span className="border-b border-l border-foreground/10" />
+                </div>
+              ))}
+            </div>
           </div>
           <PictureUpload photo={photo} onPhotoChange={setPhoto} />
         </div>
-        <div className="relative isolate flex w-full shrink-0 flex-col items-center gap-2 before:pointer-events-none before:absolute before:inset-x-0 before:-top-14 before:bottom-0 before:-z-10 before:bg-linear-to-b before:from-transparent before:via-background before:to-background">
+        <div className="relative isolate flex w-full shrink-0 flex-col items-center gap-2 before:pointer-events-none before:absolute before:inset-x-0 before:-top-14 before:bottom-0 before:-z-10 before:bg-linear-to-b before:from-transparent before:via-background/55 before:via-65% before:to-background">
           {error && <p className="text-sm text-red-500">{error}</p>}
           <Button
             text={saving ? "Saving..." : "Continue"}
