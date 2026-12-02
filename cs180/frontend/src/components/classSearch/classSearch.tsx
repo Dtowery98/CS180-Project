@@ -2,50 +2,14 @@
 
 import { ConfigProvider, TreeSelect, theme } from "antd";
 import type { TreeSelectProps } from "antd";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
+import Lenis from "lenis";
 import { searchSections } from "@/app/onboarding/step2/actions";
 import type { SectionResult } from "@/services/types";
-import { sectionKey } from "@/utils/schedule";
+import { hasScheduleConflict, linkedSections, sectionKey, sectionType } from "@/utils/schedule";
 import styles from "@/app/onboarding/step2/schedule.module.css";
 
 const { SHOW_PARENT } = TreeSelect;
-
-function sectionType(section: SectionResult) {
-  const type = section.class_type?.trim();
-  switch (type?.toLowerCase()) {
-    case "lec":
-    case "lecture":
-      return "Lecture";
-    case "dis":
-    case "discussion":
-      return "Discussion";
-    case "lab":
-    case "laboratory":
-      return "Lab";
-    default:
-      return type || "Section";
-  }
-}
-
-function linkedSections(lecture: SectionResult, sections: SectionResult[]) {
-  const course = sections.filter((section) =>
-    section.term_code === lecture.term_code &&
-    section.course_code === lecture.course_code
-  );
-  const onlyLecture = course.filter((section) => sectionType(section) === "Lecture").length === 1;
-  const lectureLink = lecture.link_identifier?.trim().toUpperCase();
-  const lectureGroup = lectureLink?.match(/^L(\d+)$/)?.[1];
-  return course.filter((section) => {
-    const type = sectionType(section);
-    if (type !== "Discussion" && type !== "Lab") return false;
-    const sectionLink = section.link_identifier?.trim().toUpperCase();
-    if (!lectureLink || !sectionLink) return onlyLecture;
-
-    // The catalog uses an activity prefix and a shared group number, e.g. L1, D1, B1.
-    const sectionGroup = sectionLink.match(type === "Discussion" ? /^D(\d+)$/ : /^B(\d+)$/)?.[1];
-    return lectureLink === sectionLink || (lectureGroup !== undefined && lectureGroup === sectionGroup);
-  });
-}
 
 function formatTime(section: SectionResult) {
   const time = section.meetings.find((meeting) => meeting.start_time)?.start_time;
@@ -58,7 +22,7 @@ type ClassSearchProps = {
   saved: SectionResult[];
   busy: boolean;
   onAdd: (sections: SectionResult[]) => Promise<boolean>;
-  onRemove: (sections: SectionResult[]) => Promise<void>;
+  onRemove: (section: SectionResult) => Promise<void>;
 };
 
 export default function ClassSearch({ saved, busy, onAdd, onRemove }: ClassSearchProps) {
@@ -67,6 +31,8 @@ export default function ClassSearch({ saved, busy, onAdd, onRemove }: ClassSearc
   const [pending, setPending] = useState<SectionResult[]>([]);
   const [expanded, setExpanded] = useState<string[]>([]);
   const [open, setOpen] = useState(false);
+  const [timeConflict, setTimeConflict] = useState(false);
+  const conflictId = useId();
   const searchTerm = query.trim();
 
   useEffect(() => {
@@ -141,6 +107,21 @@ export default function ClassSearch({ saved, busy, onAdd, onRemove }: ClassSearc
       };
     });
 
+  const hasOptions = treeData.length > 0;
+  const setMenuRef = useCallback((container: HTMLDivElement | null) => {
+    if (!open || !hasOptions) return;
+    const wrapper = container?.querySelector<HTMLElement>(".ant-select-tree-list-holder");
+    if (!wrapper) return;
+    wrapper.classList.add("panel-scrollbar", "overscroll-y-contain");
+    const scroll = new Lenis({
+      wrapper,
+      content: wrapper.firstElementChild ?? wrapper,
+      autoRaf: true,
+      respectReducedMotion: true,
+    });
+    return () => scroll.destroy();
+  }, [open, hasOptions]);
+
   const onChange: NonNullable<TreeSelectProps<string[]>["onChange"]> = async (_, _labels, change) => {
     if (busy) return;
     const [key, childKey] = String(change.triggerValue).split("/");
@@ -150,20 +131,16 @@ export default function ClassSearch({ saved, busy, onAdd, onRemove }: ClassSearc
     const child = children.find((item) => sectionKey(item) === childKey);
     const isPending = pending[0] && sectionKey(pending[0]) === key;
 
-    if (!change.checked) {
+    const savedSection = saved.find((item) => sectionKey(item) === sectionKey(child ?? section));
+
+    // A saved lecture can be half-checked if only some of its child options are selected.
+    if (!change.checked || (!childKey && savedSection)) {
+      setTimeConflict(false);
       if (isPending) setPending(child ? pending.filter((item) => item !== child) : []);
-      const keys = new Set((child ? [child] : [section, ...children]).map(sectionKey));
-      const toRemove = saved.filter((item) => keys.has(sectionKey(item)));
-      if (toRemove.length) await onRemove(toRemove);
+      if (savedSection) await onRemove(savedSection);
       return;
     }
 
-    if (!children.length) {
-      await onAdd([section]);
-      return;
-    }
-
-    setExpanded((keys) => keys.includes(key) ? keys : [...keys, key]);
     const existing = isPending ? chosen : [];
     const types = new Set(children.map(sectionType));
     const selected = [...types].flatMap((type) => {
@@ -175,9 +152,21 @@ export default function ClassSearch({ saved, busy, onAdd, onRemove }: ClassSearc
       return choice ? [choice] : [];
     });
     const bundle = [section, ...selected];
+    if (hasScheduleConflict(saved, bundle)) {
+      setTimeConflict(true);
+      setOpen(false);
+      return;
+    }
+
+    setTimeConflict(false);
+    if (children.length) setExpanded((keys) => keys.includes(key) ? keys : [...keys, key]);
     if (selected.length === types.size) {
-      if (await onAdd(bundle)) setPending([]);
-      else setPending(bundle);
+      if (await onAdd(bundle)) {
+        setPending([]);
+        setQuery("");
+      } else if (children.length) {
+        setPending(bundle);
+      }
     } else {
       setPending(bundle);
     }
@@ -222,13 +211,16 @@ export default function ClassSearch({ saved, busy, onAdd, onRemove }: ClassSearc
       <TreeSelect<string[]>
         {...tProps}
         aria-label="Search classes"
+        aria-describedby={timeConflict ? conflictId : undefined}
+        aria-invalid={timeConflict || undefined}
+        status={timeConflict ? "error" : undefined}
         className={styles.classSearch}
         classNames={{ popup: { root: styles.searchPopup } }}
         prefix={<span className={styles.searchIcon} aria-hidden="true" />}
         suffix={null}
         treeNodeLabelProp="label"
         maxTagCount="responsive"
-        open={open && Boolean(searchTerm)}
+        open={open}
         onOpenChange={(next) => {
           setOpen(next);
           if (!next) setPending([]);
@@ -237,6 +229,7 @@ export default function ClassSearch({ saved, busy, onAdd, onRemove }: ClassSearc
           searchValue: query,
           onSearch: (value) => {
             setQuery(value);
+            setTimeConflict(false);
             setOpen(Boolean(value.trim()));
             if (!value.trim()) setPending([]);
           },
@@ -248,12 +241,13 @@ export default function ClassSearch({ saved, busy, onAdd, onRemove }: ClassSearc
         popupRender={(menu) => (
           <>
             <div className={styles.searchHead}><span>Class</span><span>Time</span></div>
-            {menu}
+            <div ref={setMenuRef}>{menu}</div>
           </>
         )}
-        notFoundContent={!result ? "Searching…" : result.error ? "Couldn’t load classes" : "No classes found"}
+        notFoundContent={!searchTerm ? "Type to search classes" : !result ? "Searching…" : result.error ? "Couldn’t load classes" : "No classes found"}
         virtual={false}
       />
+      {timeConflict && <p id={conflictId} className={styles.error} role="alert">Time conflict</p>}
     </ConfigProvider>
   );
 }

@@ -248,6 +248,11 @@ export class SupabaseDatabase implements IDatabase {
         termCode: string,
         crn: string
     ): Promise<void> {
+        await this.removeSections(userId, termCode, [crn]);
+    }
+
+    async removeSections(userId: string, termCode: string, crns: string[]): Promise<void> {
+        if (!crns.length) return;
         const supabase = await createClient();
 
         const { error } = await supabase
@@ -255,7 +260,7 @@ export class SupabaseDatabase implements IDatabase {
             .delete()
             .eq("student_id", userId)
             .eq("term_code", termCode)
-            .eq("crn", crn);
+            .in("crn", crns);
 
         if (error) throw error;
     }

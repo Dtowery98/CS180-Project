@@ -4,7 +4,7 @@ import type { ReactNode, Ref } from "react";
 import { HelpCircle } from "@untitledui/icons";
 import type { LabelProps as AriaLabelProps } from "react-aria-components";
 import { Label as AriaLabel } from "react-aria-components";
-import { Tooltip, TooltipTrigger } from "@/components/base/tooltip/tooltip";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cx } from "@/utils/cx";
 
 interface LabelProps extends AriaLabelProps {
@@ -49,16 +49,18 @@ export const Label = ({ isInvalid, isRequired, tooltip, tooltipDescription, clas
             </span>
 
             {tooltip && (
-                <Tooltip title={tooltip} description={tooltipDescription} placement="top">
+                <Tooltip>
                     <TooltipTrigger
-                        // `TooltipTrigger` inherits the disabled state from the parent form field
-                        // but we don't that. We want the tooltip be enabled even if the parent
-                        // field is disabled.
-                        isDisabled={false}
+                        type="button"
+                        aria-label="Help"
                         className="cursor-pointer text-fg-quaternary transition duration-200 hover:text-fg-quaternary_hover focus:text-fg-quaternary_hover"
                     >
-                        <HelpCircle className="size-4" />
+                        <HelpCircle className="size-4" aria-hidden="true" />
                     </TooltipTrigger>
+                    <TooltipContent className="block">
+                        <div className="font-semibold">{tooltip}</div>
+                        {tooltipDescription && <div>{tooltipDescription}</div>}
+                    </TooltipContent>
                 </Tooltip>
             )}
         </AriaLabel>

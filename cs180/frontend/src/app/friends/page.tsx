@@ -86,7 +86,10 @@ export default function FriendsPage() {
                 ]}
                 activeTab={tab}
                 onTabChange={(id) => setTab(id as "friends" | "requests")}
-                onClose={() => router.push("/discovery")}
+                onClose={() => {
+                if (window.history.length > 1) router.back();
+                else router.push("/discovery");
+            }}
                 cards={tab === "friends" ? friendCards : requestCards}
             />
 

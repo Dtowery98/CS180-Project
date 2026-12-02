@@ -1,9 +1,10 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState, type PointerEvent } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import NumberFlow from "@number-flow/react";
-import { useSpring } from "motion/react";
+import { useReducedMotion } from "motion/react";
 import ChatBubble from "../ui/chatBubble";
+import DiscoveryPortrait, { createPortraitMotion, type PortraitSpot } from "./discoveryPortrait";
 
 // One person shown in the circle
 export type CirclePerson = {
@@ -16,17 +17,17 @@ export type CirclePerson = {
 
 // The 6 spots on Ahmed's card (percentages of the 471 × 555 Figma card).
 // Spot 2 is the big, highlighted one.
-const circleSpots = [
-    { left: "35.142%", top: "67.706%", placeholder: "/Circular-visual-01.svg" },
-    { left: "32.794%", top: "2.831%",  placeholder: "/Circular-visual-02.svg" },
-    { left: "50.318%", top: "36.488%", placeholder: "/Circular-visual-03.svg", big: true },
-    { left: "59.361%", top: "10.959%", placeholder: "/Circular-visual-04.svg" },
-    { left: "10.293%", top: "49.378%", placeholder: "/Circular-visual-05.svg" },
-    { left: "6.408%",  top: "17.4%",   placeholder: "/Circular-visual-06.svg" },
+const circleSpots: PortraitSpot[] = [
+    { left: 35.142, top: 67.706, placeholder: "/Circular-visual-01.svg" },
+    { left: 32.794, top: 2.831,  placeholder: "/Circular-visual-02.svg" },
+    { left: 50.318, top: 36.488, placeholder: "/Circular-visual-03.svg", big: true },
+    { left: 59.361, top: 10.959, placeholder: "/Circular-visual-04.svg" },
+    { left: 10.293, top: 49.378, placeholder: "/Circular-visual-05.svg" },
+    { left: 6.408,  top: 17.4,   placeholder: "/Circular-visual-06.svg" },
 ];
 
-// Fill order: the big spot first, then the rest
-const FILL_ORDER = [2, 0, 1, 3, 4, 5];
+const HIGHLIGHTED_SPOT = 2;
+const FILL_ORDER = [HIGHLIGHTED_SPOT, 0, 1, 3, 4, 5];
 
 type CircleProps = {
     people: CirclePerson[];
@@ -34,51 +35,88 @@ type CircleProps = {
     onSelect: (id: string) => void;
 };
 
-// Put the selected person in the big spot and everyone else in the other spots
-function arrange(people: CirclePerson[], selectedId: string | null): (CirclePerson | null)[] {
-    const selected = people.find((p) => p.id === selectedId) ?? people[0];
-    const ordered = selected ? [selected, ...people.filter((p) => p !== selected)] : [];
-    const spots: (CirclePerson | null)[] = circleSpots.map(() => null);
-    FILL_ORDER.forEach((spot, i) => {
-        spots[spot] = ordered[i] ?? null;
-    });
-    return spots;
+type Placement = {
+    id: string;
+    slot: number;
+    placeholder: string;
+    values: ReturnType<typeof createPortraitMotion>;
+};
+
+function createPlacement(id: string, slot: number): Placement {
+    const spot = circleSpots[slot];
+    return { id, slot, placeholder: spot.placeholder, values: createPortraitMotion(spot) };
 }
 
-function CirclePattern({ people, selectedId, onSelect, duplicate = false }: CircleProps & { duplicate?: boolean }) {
+function arrange(previous: Placement[], visible: Map<string, CirclePerson>, featuredId: string | undefined) {
+    const retained = previous.filter(({ id }) => visible.has(id));
+    const incoming = retained.find(({ id }) => id === featuredId);
+    const placements = retained.map((portrait) => {
+        if (portrait === incoming) return { ...portrait, slot: HIGHLIGHTED_SPOT };
+        if (portrait.slot === HIGHLIGHTED_SPOT) {
+            const slot = incoming?.slot ?? FILL_ORDER.find((candidate) => !retained.some((entry) => entry.slot === candidate));
+            if (slot !== undefined) return { ...portrait, slot };
+        }
+        return portrait;
+    });
+    if (featuredId !== undefined && !incoming) placements.push(createPlacement(featuredId, HIGHLIGHTED_SPOT));
+    const openSlots = FILL_ORDER.filter((slot) => !placements.some((portrait) => portrait.slot === slot));
+    for (const id of visible.keys()) {
+        if (!placements.some((portrait) => portrait.id === id)) {
+            const slot = openSlots.shift();
+            if (slot !== undefined) placements.push(createPlacement(id, slot));
+        }
+    }
+    return placements;
+}
+
+type CirclePatternProps = CircleProps & {
+    reducedMotion: boolean;
+};
+
+function CirclePattern({ people, selectedId, onSelect, reducedMotion }: CirclePatternProps) {
     const [hoveredId, setHoveredId] = useState<string | null>(null);
     const [focusedId, setFocusedId] = useState<string | null>(null);
-    const spots = arrange(people, selectedId);
-    const selected = spots[2];
-    const showBubble = selected !== null && (hoveredId === selected.id || focusedId === selected.id);
+    const [movingPortraits, setMovingPortraits] = useState(0);
+    const onAnimationChange = useCallback((delta: 1 | -1) => {
+        setMovingPortraits((count) => count + delta);
+    }, []);
+    const visible = new Map(people.map((person) => [person.id, person]));
+    const selected = selectedId === null ? undefined : visible.get(selectedId);
+    const [placements, setPlacements] = useState(() => arrange([], visible, selected?.id ?? people[0]?.id));
+    const featured = placements.find(({ slot }) => slot === HIGHLIGHTED_SPOT);
+    const featuredId = selected?.id ?? (featured && visible.has(featured.id) ? featured.id : people[0]?.id);
+    if (featured?.id !== featuredId || placements.length !== visible.size || placements.some(({ id }) => !visible.has(id))) {
+        setPlacements(arrange(placements, visible, featuredId));
+    }
+    const showBubble = movingPortraits === 0 && selected && (hoveredId === selected.id || focusedId === selected.id);
 
     return (
-        <div aria-hidden={duplicate || undefined} className="@container relative h-full w-full">
-            {spots.map((person, i) => {
-                const spot = circleSpots[i];
-                if (!person) return null; // fewer than 6 matches: leave the spot empty
+        <div className="relative h-full w-full [container-type:size]">
+            {placements.map((placement) => {
+                const person = visible.get(placement.id);
+                if (!person) return null;
                 return (
-                    <button
+                    <DiscoveryPortrait
                         key={person.id}
-                        type="button"
-                        tabIndex={duplicate ? -1 : 0}
-                        onClick={() => onSelect(person.id)}
+                        profileId={person.id}
+                        name={person.name}
+                        image={person.avatarUrl ?? placement.placeholder}
+                        spot={circleSpots[placement.slot]}
+                        values={placement.values}
+                        selected={person.id === selectedId}
+                        showRing={selected !== undefined}
+                        reducedMotion={reducedMotion}
+                        onAnimationChange={onAnimationChange}
+                        onClick={() => {
+                            if (person.id !== selectedId) onSelect(person.id);
+                        }}
                         onPointerEnter={() => setHoveredId(person.id)}
                         onPointerLeave={() => setHoveredId(null)}
                         onFocus={(event) => {
                             if (event.currentTarget.matches(":focus-visible")) setFocusedId(person.id);
                         }}
                         onBlur={() => setFocusedId(null)}
-                        aria-label={`View ${person.name}'s schedule`}
-                        className={`absolute aspect-square cursor-pointer overflow-hidden rounded-full${spot.big ? " border-[max(2px,0.85cqw)] border-white" : ""}`}
-                        style={{ left: spot.left, top: spot.top, width: spot.big ? "38.641%" : "24.416%" }}
-                    >
-                        <img
-                            src={person.avatarUrl ?? spot.placeholder}
-                            alt={duplicate ? "" : person.name}
-                            className="size-full object-cover"
-                        />
-                    </button>
+                    />
                 );
             })}
             {selected && (
@@ -95,142 +133,109 @@ function CirclePattern({ people, selectedId, onSelect, duplicate = false }: Circ
         </div>
     );
 }
+
+type ReusedPortrait = { id: string; image: string };
+
 export default function DiscoveryCircle({ people, selectedId, onSelect }: CircleProps) {
+    const reducedMotion = Boolean(useReducedMotion());
+    const peopleById = new Map(people.map((person) => [person.id, person]));
+    const uniquePeople = [...peopleById.values()];
+    const activeIndex = Math.max(0, uniquePeople.findIndex((person) => person.id === selectedId));
+    const activeId = uniquePeople[activeIndex]?.id ?? null;
     const scrollRef = useRef<HTMLDivElement>(null);
-    const thumbRef = useRef<HTMLDivElement>(null);
-    const scrollBy = useRef<((delta: number, immediate?: boolean) => void) | null>(null);
-    const dragY = useRef<number | null>(null);
-    const smoothPosition = useSpring(0, { stiffness: 260, damping: 34, mass: 0.8 });
+    const [reused, setReused] = useState<{ lastId: string; gapCount: number; portraits: ReusedPortrait[] }>();
+    const [selectedCopyId, setSelectedCopyId] = useState<string | null>(null);
+    const groupSize = circleSpots.length;
+    const finalGroupSize = uniquePeople.length % groupSize;
+    const gapCount = finalGroupSize ? groupSize - finalGroupSize : 0;
+    const lastId = uniquePeople.length > groupSize && gapCount ? uniquePeople.at(-1)?.id : undefined;
 
-    useLayoutEffect(() => {
+    useEffect(() => {
         const scroller = scrollRef.current;
-        const thumb = thumbRef.current;
-        const pattern = scroller?.firstElementChild;
-        const nextPattern = pattern?.nextElementSibling;
-        if (!scroller || !thumb || !pattern || !nextPattern) return;
+        const finalGroup = scroller?.lastElementChild;
+        if (!scroller || !finalGroup || lastId === undefined || typeof IntersectionObserver === "undefined") return;
 
-        const wheelTarget = scroller.parentElement ?? scroller;
-        const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-        let repeatDistance = 0;
-        let position = 0;
-        let target = 0;
-        let renderedTop = scroller.scrollTop;
-        let thumbProgress = 0.5;
-
-        const render = (next: number) => {
-            if (repeatDistance <= 0) return;
-            thumbProgress = Math.min(1, Math.max(0, thumbProgress + (next - position) / (2 * repeatDistance)));
-            thumb.style.top = `${thumbProgress * 80}%`;
-            position = next;
-
-            // Keep the viewport in the middle of the three copies, regardless of distance traveled.
-            const phase = ((position + repeatDistance / 2) % repeatDistance + repeatDistance) % repeatDistance;
-            const top = repeatDistance / 2 + phase;
-            if (Math.abs(scroller.scrollTop - top) >= 0.5) scroller.scrollTop = top;
-            renderedTop = scroller.scrollTop;
-        };
-        const stopRendering = smoothPosition.on("change", render);
-
-        scrollBy.current = (delta, immediate = false) => {
-            if (repeatDistance <= 0 || delta === 0) return;
-            if (immediate || reducedMotion.matches) {
-                target = position + delta;
-                smoothPosition.jump(target);
-            } else {
-                target += delta;
-                smoothPosition.set(target);
+        const viewedGroups = new Set<Element>();
+        let finalGroupVisible = false;
+        const visibleThreshold = 0.5;
+        const observer = new IntersectionObserver((entries) => {
+            for (const { target, intersectionRatio } of entries) {
+                const isVisible = intersectionRatio >= visibleThreshold;
+                if (target === finalGroup) finalGroupVisible = isVisible;
+                else if (isVisible) viewedGroups.add(target);
             }
-        };
+            if (!finalGroupVisible || viewedGroups.size === 0) return;
 
-        const measure = () => {
-            // The copies overlap slightly, so one loop is the distance between their starts.
-            const distance = nextPattern.getBoundingClientRect().top - pattern.getBoundingClientRect().top;
-            if (distance <= 0 || distance === repeatDistance) return;
-            const next = repeatDistance > 0 ? position * distance / repeatDistance : 0;
-            position = next;
-            repeatDistance = distance;
-            target = next;
-            smoothPosition.jump(next);
-            render(next);
-        };
+            // Use the displayed photos, including the fallback art for profiles without an upload.
+            const available: ReusedPortrait[] = [];
+            for (const group of viewedGroups) {
+                for (const button of group.querySelectorAll<HTMLButtonElement>("button[data-profile-id]")) {
+                    const id = button.dataset.profileId;
+                    const image = button.querySelector("img")?.src;
+                    if (id && image) available.push({ id, image });
+                }
+            }
+            const portraits: ReusedPortrait[] = [];
+            while (available.length > 0 && portraits.length < gapCount) {
+                const index = Math.floor(Math.random() * available.length);
+                portraits.push(available.splice(index, 1)[0]);
+            }
 
-        const handleWheel = (event: WheelEvent) => {
-            if (event.ctrlKey || !event.cancelable || !repeatDistance || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
-            event.preventDefault();
-            const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? scroller.clientHeight : 1;
-            scrollBy.current?.(event.deltaY * unit);
-        };
-
-        const handleNativeScroll = () => {
-            const delta = scroller.scrollTop - renderedTop;
-            if (!repeatDistance || delta === 0) return;
-            scrollBy.current?.(delta, true);
-        };
-
-        measure();
-        const observer = new ResizeObserver(measure);
-        observer.observe(pattern);
-        wheelTarget.addEventListener("wheel", handleWheel, { passive: false });
-        scroller.addEventListener("scroll", handleNativeScroll);
-        return () => {
-            wheelTarget.removeEventListener("wheel", handleWheel);
-            scroller.removeEventListener("scroll", handleNativeScroll);
+            setReused({ lastId, gapCount, portraits });
             observer.disconnect();
-            stopRendering();
-            smoothPosition.stop();
-            scrollBy.current = null;
-        };
-    }, [smoothPosition]);
+        }, { root: scroller, threshold: visibleThreshold });
 
-    function startDrag(event: PointerEvent<HTMLDivElement>) {
-        if (!event.isPrimary || event.button !== 0) return;
-        event.preventDefault();
-        event.currentTarget.setPointerCapture(event.pointerId);
-        dragY.current = event.clientY;
-    }
+        for (const group of scroller.children) observer.observe(group);
+        return () => observer.disconnect();
+    }, [lastId, gapCount]);
 
-    function dragScrollbar(event: PointerEvent<HTMLDivElement>) {
-        const scroller = scrollRef.current;
-        if (!scroller || dragY.current === null || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
-
-        const delta = event.clientY - dragY.current;
-        dragY.current = event.clientY;
-        const thumb = event.currentTarget;
-        const travel = (thumb.parentElement?.clientHeight ?? 0) - thumb.offsetHeight;
-        if (delta !== 0 && travel > 0) {
-            scrollBy.current?.(delta * (scroller.scrollHeight - scroller.clientHeight) / travel, true);
+    const finalOffset = Math.floor((uniquePeople.length - 1) / groupSize) * groupSize;
+    const finalIds = new Set(uniquePeople.slice(finalOffset).map((person) => person.id));
+    const repeatedPeople: CirclePerson[] = [];
+    if (reused && reused.lastId === lastId && reused.gapCount === gapCount) {
+        for (const { id, image } of reused.portraits) {
+            const person = peopleById.get(id);
+            if (person && !finalIds.has(id)) repeatedPeople.push({ ...person, avatarUrl: person.avatarUrl ?? image });
         }
+    }
+    const repeatedIds = new Set(repeatedPeople.map((person) => person.id));
+    const selectedOffset = selectedCopyId !== null && selectedCopyId === activeId && repeatedIds.has(selectedCopyId)
+        ? finalOffset
+        : Math.floor(activeIndex / groupSize) * groupSize;
+    const groups = [];
+    for (let offset = 0; offset < uniquePeople.length; offset += groupSize) {
+        const isFinalGroup = offset === finalOffset;
+        const groupPeople = uniquePeople.slice(offset, offset + groupSize);
+        if (isFinalGroup) groupPeople.push(...repeatedPeople);
+        groups.push(
+            <CirclePattern
+                key={offset}
+                people={groupPeople}
+                selectedId={offset === selectedOffset ? activeId : null}
+                onSelect={(id) => {
+                    setSelectedCopyId(isFinalGroup && repeatedIds.has(id) ? id : null);
+                    if (id !== activeId) onSelect(id);
+                }}
+                reducedMotion={reducedMotion}
+            />
+        );
     }
 
     return (
         <section className="min-h-0 min-w-0">
             <div className="mx-auto flex h-full w-full max-w-[520px] flex-col">
                 <div className="flex min-h-0 flex-1 items-start justify-center [container-type:size]">
-                    <div className="@container relative aspect-[471/555] w-[min(100%,84.86cqh)] overflow-hidden rounded-[min(50px,8cqh)] bg-circle-surface">
+                    <div className="@container relative aspect-[471/555] w-[min(100%,84.86cqh)] overflow-hidden rounded-[min(50px,8cqh)] border border-field-border bg-circle-surface">
                         <div
                             ref={scrollRef}
                             role="region"
                             aria-label="Your Circle portraits"
                             tabIndex={0}
-                            className="absolute top-0 right-4 bottom-[10%] left-0 overflow-y-auto overscroll-y-contain [overflow-anchor:none] [scrollbar-width:none] [&>*+*]:-mt-[12cqw]"
+                            className="panel-scrollbar absolute inset-0 right-1 overflow-x-hidden overflow-y-auto overscroll-y-contain pb-[18cqw] [&>*+*]:-mt-[8cqw]"
                         >
-                                                      <CirclePattern duplicate people={people} selectedId={selectedId} onSelect={onSelect} />
-                            <CirclePattern people={people} selectedId={selectedId} onSelect={onSelect} />
-                            <CirclePattern duplicate people={people} selectedId={selectedId} onSelect={onSelect} />
+                            {groups}
                         </div>
-                        <div aria-hidden="true" className="pointer-events-none absolute right-4 bottom-[10%] left-0 h-[clamp(18px,12%,64px)] bg-linear-to-b from-transparent to-circle-surface" />
-                        <div aria-hidden="true" className="pointer-events-none absolute top-0 right-1 bottom-[10%] w-4">
-                            <div
-                                ref={thumbRef}
-                                className="pointer-events-auto absolute top-[40%] flex h-1/5 w-full cursor-grab touch-none select-none items-stretch justify-center active:cursor-grabbing"
-                                onPointerDown={startDrag}
-                                onPointerMove={dragScrollbar}
-                                onLostPointerCapture={() => { dragY.current = null; }}
-                            >
-                                <div className="w-2.5 rounded-full bg-field hover:bg-control-border" />
-                            </div>
-                        </div>
-                        <p className="absolute inset-x-0 bottom-0 flex h-[10%] items-center justify-center bg-circle-surface text-center text-[5.096cqw] leading-tight text-label">
+                        <p className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex h-[18cqw] items-end justify-center bg-linear-to-b from-transparent via-background/85 to-background pb-[3cqw] text-center text-[clamp(13px,4.5cqw,22px)] leading-tight text-label">
                             click to view schedule
                         </p>
                     </div>

@@ -120,7 +120,7 @@ body:has([data-login-page]) {
   --control-light: #f5f5f5;
   --control-ink: #121212;
   --calendar-surface: #161616;
-  --circle-surface: #2d2d2d;
+  --circle-surface: var(--calendar-surface);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.145 0 0);
   --popover: oklch(1 0 0);

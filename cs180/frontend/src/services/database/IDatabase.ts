@@ -53,6 +53,7 @@ export interface IDatabase {
         crn: string
     ): Promise<void>;
 
+    removeSections(userId: string, termCode: string, crns: string[]): Promise<void>;
     getMySections(userId: string): Promise<SectionResult[]>;
 
     // Clubs
