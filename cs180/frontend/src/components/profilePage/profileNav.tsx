@@ -1,12 +1,13 @@
 "use client";
 // Profile page header, built like the discovery page's header:
-//   normal:  Logo | SearchBar | inbox + your photo/name chip + Log out
+//   normal:  Logo | SearchBar | friends button + your photo/name chip + Log out
 //   editing: Logo | "Edit your profile" | Cancel + Save changes
 import Link from "next/link";
-import { Inbox } from "lucide-react";
+import { Users } from "lucide-react";
 import Logo from "@/components/logo";
 import SearchBar from "@/components/ui/searchBar";
 import LogoutButton from "@/components/logoutButton";
+import {Inbox} from "lucide-react";   // add near the other imports
 
 type ProfileNavProps = {
   name: string;
@@ -49,10 +50,11 @@ export default function ProfileNav({ name, avatarUrl, editing, saving = false, o
           </>
         ) : (
           <>
-            {/* Inbox = your friends & requests page */}
+            {/* Your circle: friends, friend requests and their contacts */}
             <Link
               href="/friends"
-              aria-label="Inbox"
+              aria-label="Friends and requests"
+              title="Friends and requests"
               className="grid size-11 place-items-center rounded-full border border-white/10 bg-white/5 text-[#fafafa]"
             >
               <Inbox className="size-5" aria-hidden="true" />
