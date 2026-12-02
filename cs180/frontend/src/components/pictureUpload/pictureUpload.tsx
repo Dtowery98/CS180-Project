@@ -17,12 +17,11 @@ import {
   type ButtonHTMLAttributes,
   type ChangeEvent,
   type DragEvent,
-  type KeyboardEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
-import SlimeOrb from "./blob";
-import { Pencil } from "lucide-react";
+import { Pencil, Plus } from "lucide-react";
+import NextImage from "next/image";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 /* ------------------------------------------------------------------ */
@@ -30,7 +29,15 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 /* ------------------------------------------------------------------ */
 
 const MAX_FRAME_SIZE = 360; // reference crop diameter; shrinks to fit the viewport
-const ACCEPTED_TYPES = ["image/jpeg", "image/png", "image/webp"];
+export const ACCEPTED_TYPES = ["image/jpeg", "image/png", "image/webp"];
+
+export function UploadPlus() {
+  return (
+    <span aria-hidden="true" className="pointer-events-none absolute inset-0 grid place-items-center transition-opacity [@media(hover:hover)]:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100">
+      <Plus className="size-8 rounded-full bg-black/60 p-1.5 text-white" />
+    </span>
+  );
+}
 const ENTRANCE_ANIMATION = "animate-[fu-enter_300ms_ease-out]";
 
 type Stage = "idle" | "editing";
@@ -129,7 +136,10 @@ function Button({ variant = "primary", className, ...props }: ButtonProps) {
 /* FileUpload                                                          */
 /* ------------------------------------------------------------------ */
 
-export default function FileUpload({ onPhotoChange }: { onPhotoChange?: (photo: string | null) => void }) {
+export default function FileUpload({ photo, onPhotoChange }: {
+  photo: string | null;
+  onPhotoChange?: (photo: string | null) => void;
+}) {
   const [stage, setStage] = useState<Stage>("idle");
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
@@ -164,7 +174,8 @@ export default function FileUpload({ onPhotoChange }: { onPhotoChange?: (photo: 
     const root = rootRef.current;
     if (!root) return;
     const observer = new ResizeObserver(([entry]) => {
-      const size = Math.max(1, Math.min(MAX_FRAME_SIZE, entry.contentRect.width - 32, entry.contentRect.height - 120));
+      const size = Math.max(1, Math.min(MAX_FRAME_SIZE, entry.contentRect.width - 32));
+      if (size === frameSizeRef.current) return;
       const ratio = size / frameSizeRef.current;
       frameSizeRef.current = size;
       setFrameSize(size);
@@ -200,20 +211,13 @@ export default function FileUpload({ onPhotoChange }: { onPhotoChange?: (photo: 
     e.target.value = ""; // allow picking the same file again later
   };
 
-  const handleZoneKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.key === "Enter" || e.key === " ") {
-      e.preventDefault();
-      openFilePicker();
-    }
-  };
-
-  const handleDragEnter = (e: DragEvent<HTMLDivElement>) => {
+  const handleDragEnter = (e: DragEvent<HTMLButtonElement>) => {
     e.preventDefault();
     dragCounter.current += 1;
     setIsDragActive(true);
   };
 
-  const handleDragLeave = (e: DragEvent<HTMLDivElement>) => {
+  const handleDragLeave = (e: DragEvent<HTMLButtonElement>) => {
     e.preventDefault();
     dragCounter.current -= 1;
     if (dragCounter.current <= 0) {
@@ -222,12 +226,12 @@ export default function FileUpload({ onPhotoChange }: { onPhotoChange?: (photo: 
     }
   };
 
-  const handleDragOver = (e: DragEvent<HTMLDivElement>) => {
+  const handleDragOver = (e: DragEvent<HTMLButtonElement>) => {
     e.preventDefault();
     e.dataTransfer.dropEffect = "copy";
   };
 
-  const handleDrop = (e: DragEvent<HTMLDivElement>) => {
+  const handleDrop = (e: DragEvent<HTMLButtonElement>) => {
     e.preventDefault();
     dragCounter.current = 0;
     setIsDragActive(false);
@@ -345,7 +349,7 @@ export default function FileUpload({ onPhotoChange }: { onPhotoChange?: (photo: 
   /* ---- Render ---- */
 
   return (
-    <div ref={rootRef} className="flex h-full w-full items-center justify-center [container-type:size]">
+    <div ref={rootRef} className="w-full">
       {/* Keyframes for the entrance animation (replaces tw-animate-css). */}
       <style>{`@keyframes fu-enter{from{opacity:0;transform:scale(.95)}to{opacity:1;transform:scale(1)}}`}</style>
 
@@ -357,33 +361,32 @@ export default function FileUpload({ onPhotoChange }: { onPhotoChange?: (photo: 
         onChange={handleInputChange}
       />
 
-      <div className={cx("w-full py-2", stage === "idle" ? "max-w-sm px-2 sm:px-6" : "max-w-[860px]")}>
-        {stage === "idle" && (
-          <div className="flex flex-col items-center gap-2 text-center">
-            <div
-              role="button"
-              tabIndex={0}
-              aria-label="Upload an image"
-              onClick={openFilePicker}
-              onKeyDown={handleZoneKeyDown}
-              onDragEnter={handleDragEnter}
-              onDragLeave={handleDragLeave}
-              onDragOver={handleDragOver}
-              onDrop={handleDrop}
-              className={cx(
-                "relative cursor-pointer rounded-full transition-transform duration-200",
-                "focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#D4D4D4]",
-                isDragActive
-                  ? "scale-105"
-                  : "hover:scale-[1.02]",
-              )}
-              style={{ aspectRatio: "1", width: "min(280px, 100%, max(0px, calc(100cqh - 104px)))" }}
-            >
-              <SlimeOrb src="/upload-orb-texture.webp" />
-            </div>
-          </div>
+      <button
+        type="button"
+        aria-label="Upload photo"
+        onClick={openFilePicker}
+        onDragEnter={handleDragEnter}
+        onDragLeave={handleDragLeave}
+        onDragOver={handleDragOver}
+        onDrop={handleDrop}
+        className={cx(
+          "group absolute top-2 left-2 size-12 cursor-pointer overflow-hidden rounded-full bg-[#2100db] ring-1 ring-white/30 focus-visible:outline-2 focus-visible:outline-offset-2 sm:top-3 sm:left-3 sm:size-20",
+          isDragActive && "ring-2 ring-white",
         )}
-
+      >
+        <span className="absolute inset-0 grid place-items-center transition-[filter] group-hover:blur-sm group-focus-within:blur-sm" aria-hidden="true">
+          {photo ? (
+            <NextImage src={photo} alt="" fill unoptimized />
+          ) : (
+            <>
+              <NextImage src="/onboarding/profile/avatar-base.svg" alt="" fill />
+              <NextImage src="/onboarding/profile/avatar-symbol.svg" alt="" width={114} height={126} className="relative h-auto w-[61.27%]" />
+            </>
+          )}
+        </span>
+        <UploadPlus />
+      </button>
+      <div className={cx(stage === "editing" && "w-full py-2")}>
         {stage === "editing" && imageUrl && (
           <div className={cx(ENTRANCE_ANIMATION, "grid gap-4 sm:gap-6")}>
             <div className="flex w-full items-center justify-center p-4">
