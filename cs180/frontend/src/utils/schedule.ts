@@ -2,11 +2,6 @@ import type { CalendarEvent } from "@/components/ui/calendar";
 import type { SectionResult } from "@/services/types"
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"] as const;
-const FREE_TIME_START = 8;
-const FREE_TIME_END = 20;
-const FREE_TIME_SLOTS = WEEKDAYS.flatMap((day) =>
-  Array.from({ length: FREE_TIME_END - FREE_TIME_START }, (_, index) => `${day}-${FREE_TIME_START + index}`)
-);
 export type ScheduleMeeting = Pick<SectionResult["meetings"][number], "days" | "start_time" | "end_time">;
 
 export const SCHEDULE_EVENT_COLORS = [
@@ -63,14 +58,18 @@ function toHours(time: string): number {
 }
 
 export function getFreeTimeSlots(meetings: ScheduleMeeting[]): Set<string> {
-  const free = new Set(FREE_TIME_SLOTS);
-  for (const { days, start_time, end_time } of meetings) {
-    if (!days || !start_time || !end_time) continue;
-    const start = toHours(start_time);
-    const end = toHours(end_time);
-    for (const day of days) {
-      for (let hour = FREE_TIME_START; hour < FREE_TIME_END; hour++) {
-        if (hour < end && hour + 1 > start) free.delete(`${day}-${hour}`);
+  const free = new Set<string>();
+  for (const day of WEEKDAYS) {
+    const classes = meetings.filter((m) => m.days?.includes(day) && m.start_time && m.end_time)
+      .map((m) => ({ start: toHours(m.start_time!), end: toHours(m.end_time!) }))
+      .filter(({ start, end }) => start >= 0 && start < end && end <= 24);
+    if (!classes.length) continue;
+    const firstStart = Math.min(...classes.map(({ start }) => start));
+    const graceEnd = Math.max(...classes.map(({ end }) => end)) + 1;
+    // Use each hour's midpoint so an hour of grace gives one slot on the existing grid.
+    for (let hour = Math.floor(firstStart); hour < 24 && hour + 0.5 < graceEnd; hour++) {
+      if (hour + 0.5 >= firstStart && !classes.some(({ start, end }) => start <= hour + 0.5 && hour + 0.5 < end)) {
+        free.add(`${day}-${hour}`);
       }
     }
   }
