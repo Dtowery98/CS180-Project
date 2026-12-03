@@ -1,0 +1,66 @@
+.arrowSlot {
+    position: absolute;
+    z-index: 20;
+    top: 50%;
+    width: 50px;
+    height: 50px;
+    transform: translateY(-50%);
+}
+
+/* Use the modal's existing padding to give the arrow room to expand. */
+.previous { left: -2px; }
+.next { right: -2px; }
+
+.arrowButton {
+    position: absolute;
+    top: 0;
+    width: 50px;
+    height: 50px;
+    border-radius: 999px;
+    background: var(--control-light);
+    color: var(--control-ink);
+    overflow: hidden;
+    cursor: pointer;
+    transition: width 0.5s cubic-bezier(0.6, 0, 0.2, 1);
+}
+
+.previous .arrowButton { right: 0; }
+.next .arrowButton { left: 0; }
+
+.arrow, .line { position: absolute; top: 50%; }
+
+.arrow {
+    translate: 0 -50%;
+    transition: transform 0.5s cubic-bezier(0.6, 0, 0.2, 1);
+}
+
+.next .arrow { right: 17px; }
+.previous .arrow { left: 17px; transform: scaleX(-1); }
+
+.line {
+    width: 0;
+    height: 1.8px;
+    translate: 0 -50%;
+    border-radius: 2px;
+    background: currentColor;
+    transition: width 0.5s 0.1s;
+}
+
+.next .line { right: 26px; }
+.previous .line { left: 26px; }
+
+.arrowButton:is(:focus-visible, .play) { width: 72px; }
+.arrowButton:is(:focus-visible, .play) .line { width: 20px; }
+.next .arrowButton:is(:focus-visible, .play) .arrow { transform: translateX(4px); }
+.previous .arrowButton:is(:focus-visible, .play) .arrow { transform: translateX(-4px) scaleX(-1); }
+
+@media (hover: hover) {
+    .arrowButton:hover { width: 72px; }
+    .arrowButton:hover .line { width: 20px; }
+    .next .arrowButton:hover .arrow { transform: translateX(4px); }
+    .previous .arrowButton:hover .arrow { transform: translateX(-4px) scaleX(-1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .arrowButton, .arrow, .line { transition: none; }
+}
