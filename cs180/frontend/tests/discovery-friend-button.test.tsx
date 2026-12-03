@@ -10,7 +10,6 @@ jest.mock("../src/app/friends/actions", () => ({
 }));
 jest.mock("../src/app/matches/actions", () => ({
     getFreeTimeMatches: jest.fn(),
-    getStudentSchedule: jest.fn(async () => []),
     getStudentClubs: jest.fn(async () => []),
 }));
 jest.mock("../src/app/discovery/actions", () => ({ getStudentIdsFor: jest.fn() }));
@@ -21,7 +20,10 @@ jest.mock("../src/components/ui/calendar", () => () => null);
 jest.mock("../src/components/discovery/discoveryCircle", () => ({
     __esModule: true,
     default: ({ onSelect }: { onSelect: (id: string) => void }) => (
-        <button type="button" onClick={() => onSelect("student-2")}>Select other student</button>
+        <>
+            <button type="button" onClick={() => onSelect("student-2")}>Select other student</button>
+            <button type="button" onClick={() => onSelect("student-3")}>Select third student</button>
+        </>
     ),
 }));
 jest.mock("../src/components/viewerData/viewerData", () => {
@@ -29,12 +31,20 @@ jest.mock("../src/components/viewerData/viewerData", () => {
     return { useViewerData: () => data };
 });
 
+const originalFetch = global.fetch;
+const mockFetch = jest.fn();
+const emptySchedule = { ok: true, json: async () => ({ viewerId: "viewer", sections: [] }) };
+
 beforeEach(() => {
-    jest.mocked(getFreeTimeMatches).mockResolvedValue(["student-1", "student-2"].map((id) => ({
+    global.fetch = mockFetch;
+    mockFetch.mockReset().mockResolvedValue(emptySchedule);
+    jest.mocked(getFreeTimeMatches).mockResolvedValue(["student-1", "student-2", "student-3"].map((id) => ({
         id, full_name: id, avatar_url: null, banner_url: null, sharedCourses: [], sharedFreeHours: 0, sharedFreeSlots: [],
     })));
     jest.mocked(getFriendStatus).mockReset().mockResolvedValue("none");
 });
+
+afterEach(() => { global.fetch = originalFetch; });
 
 test("Add shows Requested before the server responds and rolls back on failure", async () => {
     let finish!: (result: { error: string }) => void;
@@ -70,4 +80,28 @@ test("Accept shows Friends immediately and a late reply stays tied to that stude
     await act(async () => finish({}));
     expect(acceptFriendRequest).toHaveBeenCalledWith("student-1");
     expect(screen.getByRole("button", { name: "Add" })).toBeEnabled();
+});
+
+test("keeps the old panel during handoff and ignores B when it resolves after C", async () => {
+    let finishB!: (value: typeof emptySchedule) => void;
+    mockFetch.mockImplementation((url: string) => url.endsWith("student-2")
+        ? new Promise((resolve) => { finishB = resolve; })
+        : Promise.resolve(emptySchedule));
+    render(<Discovery />);
+    const first = await screen.findByText("student-1");
+
+    fireEvent.click(screen.getByRole("button", { name: "Select other student" }));
+    await waitFor(() => expect(finishB).toBeDefined());
+    expect(first).toBeVisible();
+    expect(first.closest("[aria-busy]")).toHaveAttribute("aria-busy", "true");
+    expect(screen.getByRole("button", { name: "Add" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Clubs" })).toBeDisabled();
+    expect(screen.queryByText(/Updating/)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Select third student" }));
+    expect(await screen.findByText("student-3")).toBeVisible();
+    await act(async () => finishB(emptySchedule));
+    expect(screen.getByText("student-3")).toBeVisible();
+    expect(screen.queryByText("student-2")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Clubs" })).toBeEnabled();
 });

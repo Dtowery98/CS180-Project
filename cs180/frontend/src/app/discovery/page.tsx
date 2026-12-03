@@ -5,16 +5,15 @@ import DiscoveryCircle from "@/components/discovery/discoveryCircle";
 import NavBar from "@/components/navBar/navBar";
 import { getFreeTimeMatches, getFriendMatches, type Match } from "@/app/matches/actions";
 import type { CircleView } from "@/components/discovery/discoveryCircle";
-import { getStudentSchedule, getStudentClubs } from "@/app/matches/actions";
+import { getStudentClubs } from "@/app/matches/actions";
 import ClubsModal from "@/components/discovery/clubsModal";
-import { sectionsToEvents } from "@/utils/schedule";
-import type { SectionResult } from "@/services/types";
 import { sendFriendRequest, acceptFriendRequest, getFriendStatus } from "@/app/friends/actions";
 import type { FriendStatus } from "@/services/types";
 import DiscoverySearch from "@/components/discovery/discoverySearch";
 import { getStudentIdsFor } from "./actions";
 import type { DiscoveryFilter } from "@/services/types";
 import { useViewerData } from "@/components/viewerData/viewerData";
+import { useDiscoveryPanel } from "@/components/discovery/useDiscoveryPanel";
 
 const MATCH_BATCH_SIZE = 24;
 
@@ -42,6 +41,7 @@ export default function Discovery() {
     }, [view, friendsReloadKey]);
 
     function resetVisibleMatches() {
+        setClubsOpenFor(null);
         setVisibleCount(MATCH_BATCH_SIZE);
         setFeedVersion((version) => version + 1);
     }
@@ -81,7 +81,8 @@ export default function Discovery() {
         setVisibleCount((count) => count + MATCH_BATCH_SIZE);
     }, []);
 
-    const [schedule, setSchedule] = useState<{ studentId: string; sections: SectionResult[] } | null>(null);
+    const { displayed, pending, failed, retry, hover, cancelHover } = useDiscoveryPanel(viewer?.id, selected, loading);
+    const canInteract = Boolean(displayed && displayed.person.id === selectedId);
     const canPrefetchInbox = Boolean(viewer && matches !== null);
 
     useEffect(() => {
@@ -90,21 +91,10 @@ export default function Discovery() {
         return () => window.clearTimeout(timer);
     }, [canPrefetchInbox, loadInbox, viewer?.id]);
 
-    // Whenever the selected person changes, load their schedule
-    useEffect(() => {
-        if (!selectedId) return;
-        let cancelled = false;
-        getStudentSchedule(selectedId).then((sections) => {
-            if (!cancelled) setSchedule({ studentId: selectedId, sections });
-        });
-        return () => {
-            cancelled = true;
-        };
-    }, [selectedId]);
     // The selected person's clubs, for the Clubs pop-up
     // (studentId = whose clubs these are; still loading while it isn't the selected person)
     const [clubs, setClubs] = useState<{ studentId: string; names: string[] } | null>(null);
-    const [clubsOpen, setClubsOpen] = useState(false);
+    const [clubsOpenFor, setClubsOpenFor] = useState<string | null>(null);
     const clubsLoading = selectedId !== null && clubs?.studentId !== selectedId;
 
     // Whenever the selected person changes, load their clubs
@@ -146,7 +136,7 @@ export default function Discovery() {
     }, [relationshipKey, selectedId, updateFriendStatus]);
 
     async function handleAdd() {
-        if (!selectedId || !relationshipKey || pendingFriendUpdates.current.has(relationshipKey)) return;
+        if (!canInteract || !selectedId || !relationshipKey || pendingFriendUpdates.current.has(relationshipKey)) return;
         if (friendStatus !== "none" && friendStatus !== "incoming") return;
 
         const optimisticStatus = friendStatus === "incoming" ? "friends" : "requested";
@@ -199,19 +189,30 @@ export default function Discovery() {
 
             <div className="mx-auto mt-3 grid min-h-0 w-full flex-1 grid-rows-[minmax(0,1.2fr)_minmax(0,1fr)] gap-3 lg:mt-[calc(17*var(--frame-unit))] lg:max-w-[calc(1220px+12*var(--frame-unit))] lg:grid-cols-[minmax(0,70fr)_minmax(0,52fr)] lg:grid-rows-[minmax(0,1fr)] lg:gap-[calc(12*var(--frame-unit))]">
                 <BannerCalendar
-                    name={selected?.full_name ?? null}
-                    avatarUrl={selected?.avatar_url}
-                    bannerUrl={selected?.banner_url ?? null}
+                    name={displayed?.person.full_name ?? null}
+                    avatarUrl={displayed?.avatarUrl}
+                    bannerUrl={displayed?.bannerUrl}
                     loading={loading}
-                    events={sectionsToEvents(schedule?.studentId === selectedId ? schedule.sections : [])}
-                    friendStatus={friendStatus}
-                    onAdd={friendStatus === undefined ? undefined : handleAdd}
-                    onClubsClick={() => setClubsOpen(true)}
+                    busy={pending}
+                    hasSelection={Boolean(selectedId)}
+                    events={displayed?.events ?? []}
+                    eventLayerKey={displayed?.person.id ?? null}
+                    transitionScope={viewer?.id}
+                    friendStatus={canInteract ? friendStatus : undefined}
+                    onAdd={canInteract && friendStatus !== undefined ? handleAdd : undefined}
+                    onClubsClick={canInteract ? () => setClubsOpenFor(selectedId) : undefined}
                 />
                 <DiscoveryCircle
                     people={people}
                     selectedId={selectedId}
-                    onSelect={setPreferredId}
+                    onSelect={(id) => {
+                        setClubsOpenFor(null);
+                        setPreferredId(id);
+                    }}
+                    onHover={(id) => {
+                        if (id && id !== selectedId) hover(id);
+                        else cancelHover();
+                    }}
                     view={view}
                     onViewChange={changeView}
                     feedVersion={feedVersion}
@@ -221,12 +222,19 @@ export default function Discovery() {
             </div>
 
             <ClubsModal
-                open={clubsOpen}
-                onClose={() => setClubsOpen(false)}
+                open={canInteract && clubsOpenFor !== null && clubsOpenFor === selectedId}
+                onClose={() => setClubsOpenFor(null)}
                 name={selected?.full_name ?? null}
                 clubs={clubsLoading ? [] : clubs?.names ?? []}
                 loading={clubsLoading}
             />
+            <p role="status" className="sr-only">{failed ? `Couldn't load ${selected?.full_name}'s schedule.` : ""}</p>
+            {failed && (
+                <div className="fixed inset-x-4 bottom-4 z-50 mx-auto flex w-fit items-center gap-3 rounded-xl border border-field-border bg-control-dark px-4 py-3 text-sm text-foreground">
+                    <span aria-hidden="true">Couldn&apos;t load {selected?.full_name}&apos;s schedule.</span>
+                    <button type="button" onClick={retry} className="font-semibold underline">Retry</button>
+                </div>
+            )}
             {friendError && friendError.key === relationshipKey && (
                 <p role="alert" className="fixed inset-x-4 bottom-4 z-50 mx-auto w-fit max-w-[calc(100%-2rem)] rounded-xl border border-field-border bg-control-dark px-4 py-3 text-sm text-foreground">
                     {friendError.message}
