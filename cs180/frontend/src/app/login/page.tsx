@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { isRedirectError } from "next/dist/client/components/redirect-error";
 import LeftSide from "@/components/login/leftPanelLogin"
 import InputBox from "@/components/ui/singleLineTextBox"
 import Button from "@/components/ui/button";
@@ -30,7 +31,9 @@ const Login = () => {
                 setError(result.error ?? "Something went wrong. Please try again.")
                 setSubmitting(false);
             }
-        } catch {
+        } catch (error) {
+            // Next.js has already started the navigation for this action.
+            if (isRedirectError(error)) return;
             setError("Something went wrong. Please try again.");
             setSubmitting(false);
         }
@@ -69,7 +72,7 @@ const Login = () => {
 
                 <Button
                     type="submit"
-                    text={submitting ? "Logging in…" : "Log in"}
+                    text="Log in"
                     disabled={submitting}
                     className="bg-control-light text-control-ink px-6 py-3 hover:bg-control-light/90
                     w-[30vw] h-[10vh] text-2xl rounded-full"
