@@ -109,7 +109,7 @@ export default function ProfileEditor({ viewer, name, discoveryCardRef, onSaveNa
       onClick={(event) => {
         if (event.target === event.currentTarget) dismiss();
       }}
-      className={`fixed inset-0 m-auto max-h-none max-w-[calc(100%-2rem)] overflow-visible bg-transparent text-foreground backdrop:bg-black/70 ${panel === "profile" ? "w-[var(--profile-card-width,700px)]" : "w-[876px]"}`}
+      className={`fixed max-h-none max-w-[calc(100%-2rem)] overflow-visible bg-transparent text-foreground backdrop:bg-black/70 ${panel === "profile" ? "inset-x-0 bottom-0 top-auto mx-auto my-0 w-[var(--profile-card-width,700px)]" : "inset-0 m-auto w-[876px]"}`}
     >
       <div
         ref={activePanel}
@@ -148,7 +148,7 @@ export default function ProfileEditor({ viewer, name, discoveryCardRef, onSaveNa
                 details: (
                   <div className="flex flex-wrap items-center gap-2">
                     <form
-                      className="grid w-full max-w-[240px] grid-cols-[minmax(0,1fr)_auto] items-center gap-2"
+                      className="flex min-w-0 max-w-[min(100%,280px)] items-center gap-2"
                       onSubmit={(event) => {
                         event.preventDefault();
                         const next = draftName.trim() || name;
@@ -157,7 +157,7 @@ export default function ProfileEditor({ viewer, name, discoveryCardRef, onSaveNa
                       }}
                     >
                       <ProfileInfo name={draftName} editing compact onChange={({ name }) => setDraftName(name)} />
-                      <button type="submit" aria-label="Save name" title="Save name" className="grid size-10 cursor-pointer place-items-center rounded-full border border-control-border bg-control-dark text-foreground hover:bg-field focus-visible:outline-2">
+                      <button type="submit" aria-label="Save name" title="Save name" className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-full border border-control-border bg-control-dark text-foreground hover:bg-field focus-visible:outline-2">
                         <Check className="size-5" aria-hidden="true" />
                       </button>
                     </form>
