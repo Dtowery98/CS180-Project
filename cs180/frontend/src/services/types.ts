@@ -8,6 +8,7 @@ export type Profile = {
     email: string;
     full_name: string;
     avatar_url: string | null;
+    banner_url?: string | null;
 };
 
 // Just what the club picker needs

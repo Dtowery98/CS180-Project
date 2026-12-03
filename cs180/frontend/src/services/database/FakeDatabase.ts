@@ -339,6 +339,14 @@ export class FakeDatabase implements IDatabase {
         return url;
     }
 
+        async setBanner(userId: string, image: Buffer): Promise<string> {
+        const profile = this.profiles.find(p => p.id === userId);
+        if (!profile) throw new Error("Profile not found");
+
+        const url = `fake://banners/${userId}.png`;
+        profile.banner_url = url;
+        return url;
+    }
 
     // -------------------------
     // SECTION SEARCH

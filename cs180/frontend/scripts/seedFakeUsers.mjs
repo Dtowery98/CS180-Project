@@ -5,11 +5,17 @@
 //
 // <key> = the "service_role key" (older CLI) or "Secret key" (newer CLI) from `npx supabase status`.
 // Every fake user logs in with fakeN@ucr.edu / password123. Safe to re-run: existing fake users are reused.
+//
+// HOSTED (demo only): pass the hosted URL and secret key on the command line, plus --hosted:
+//   SUPABASE_URL=https://<project>.supabase.co SUPABASE_SERVICE_ROLE_KEY=<hosted secret key> node scripts/seedFakeUsers.mjs 30 --hosted
+// Never save the secret key in a file or commit it.
 
 import { readFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
 
-const COUNT = Number(process.argv[2] ?? 30);
+const args = process.argv.slice(2);
+const HOSTED = args.includes("--hosted");
+const COUNT = Number(args.find((a) => /^\d+$/.test(a)) ?? 30);
 const PASSWORD = "password123";
 
 // ---- Connect (local database only) ------------------------------------------
@@ -19,15 +25,15 @@ const env = Object.fromEntries(
         .filter((line) => line.includes("="))
         .map((line) => [line.slice(0, line.indexOf("=")).trim(), line.slice(line.indexOf("=") + 1).trim()])
 );
-const url = env.NEXT_PUBLIC_SUPABASE_URL;
+const url = process.env.SUPABASE_URL ?? env.NEXT_PUBLIC_SUPABASE_URL;
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
 if (!serviceKey) {
     console.error("Missing SUPABASE_SERVICE_ROLE_KEY. Copy it from `npx supabase status`.");
     process.exit(1);
 }
-if (!/^http:\/\/(127\.0\.0\.1|localhost)/.test(url ?? "")) {
-    console.error(`Refusing to run: ${url} is not your local database.`);
+if (!HOSTED && !/^http:\/\/(127\.0\.0\.1|localhost)/.test(url ?? "")) {
+    console.error(`Refusing to run: ${url} is not your local database. Add --hosted if you really mean it.`);
     process.exit(1);
 }
 
