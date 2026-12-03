@@ -86,7 +86,7 @@ export default function BannerCalendar({ cardRef, name, avatarUrl, bannerUrl, ev
                 </div>
                 {editor ? (
                     <div className="absolute bottom-[6%] left-[min(22px,8cqh)] right-3 z-20">{editor.details}</div>
-                ) : (
+                ) : (!loading || name) && (
                   <div className="absolute bottom-[6%] left-[min(22px,8cqh)]">
                     <button
                         type="button"
@@ -103,7 +103,7 @@ export default function BannerCalendar({ cardRef, name, avatarUrl, bannerUrl, ev
                     </button>
                     <div className="mt-0.5 flex items-center gap-2">
                         <p className="text-[clamp(14px,13.2cqh,36px)] font-semibold leading-none text-white">
-                            {name ?? (loading ? "Loading matches…" : hasSelection ? null : "No matches yet")}
+                            {name ?? (hasSelection ? null : "No matches yet")}
                         </p>
                         <button
                             type="button"

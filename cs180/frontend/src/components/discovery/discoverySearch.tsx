@@ -5,25 +5,45 @@ import { X } from "lucide-react";
 import SearchBar from "@/components/ui/searchBar";
 import { searchSections } from "@/app/onboarding/step2/actions";
 import { getClubOptions } from "@/app/onboarding/step3/actions";
-import type { ClubOption, DiscoveryFilter } from "@/services/types";
+import type { ClubOption } from "@/services/types";
+import { searchDiscoveryPeople } from "@/app/discovery/actions";
+import type { DiscoverySelection, DiscoveryView } from "@/app/discovery/feedTypes";
 
-export type DiscoverySelection = DiscoveryFilter | { kind: "person"; id: string; name: string };
+export type { DiscoverySelection } from "@/app/discovery/feedTypes";
 
 type DiscoverySearchProps = {
     filter: DiscoverySelection | null;                   // what's picked (null = nothing)
-    count: number;                                       // how many people it shows
-    matches: readonly { id: string; full_name: string }[];
+    count: number | null;
+    view: DiscoveryView;
     onChange: (filter: DiscoverySelection | null) => void; // picked something / cleared it
 };
 
-export default function DiscoverySearch({ filter, count, matches, onChange }: DiscoverySearchProps) {
+export default function DiscoverySearch({ filter, count, view, onChange }: DiscoverySearchProps) {
     const [query, setQuery] = useState("");
     const [clubs, setClubs] = useState<ClubOption[]>([]);
     const [classResult, setClassResult] = useState<{ query: string; codes: string[] } | null>(null);
+    const [personResult, setPersonResult] = useState<{ name: string; view: DiscoveryView; people: { id: string; full_name: string }[]; failed?: boolean } | null>(null);
     const term = query.trim();
     const searchingPeople = term.startsWith("@");
     const name = searchingPeople ? term.slice(1).trim().toLowerCase() : "";
-    const people = name ? matches.filter((match) => match.full_name.toLowerCase().includes(name)).slice(0, 6) : [];
+    const personSearch = personResult?.name === name && personResult.view === view ? personResult : null;
+    const people = personSearch?.people ?? [];
+
+    useEffect(() => {
+        if (!name) return;
+        let active = true;
+        const timer = window.setTimeout(() => {
+            searchDiscoveryPeople(view, name).then((people) => {
+                if (active) setPersonResult({ name, view, people });
+            }, () => {
+                if (active) setPersonResult({ name, view, people: [], failed: true });
+            });
+        }, 200);
+        return () => {
+            active = false;
+            window.clearTimeout(timer);
+        };
+    }, [name, view]);
 
     // All clubs, once (the list is small, so we search it in the browser like onboarding step 3)
     useEffect(() => {
@@ -64,7 +84,7 @@ export default function DiscoverySearch({ filter, count, matches, onChange }: Di
                 <span className="truncate">
                     {filter.kind === "class" ? "Class" : filter.kind === "club" ? "Club" : "Person"}:{" "}
                     <strong>{filter.kind === "class" ? filter.code : filter.name}</strong>
-                    {" · "}{count} {count === 1 ? "person" : "people"}
+                    {count !== null && <>{" · "}{count} {count === 1 ? "person" : "people"}</>}
                 </span>
                 <button
                     type="button"
@@ -124,7 +144,8 @@ export default function DiscoverySearch({ filter, count, matches, onChange }: Di
                     ))}
 
                     {searchingPeople && people.length === 0 && (
-                        <p className="px-3 py-2 text-label">{name ? "No people found" : "Type a name to search"}</p>
+                        <p className="px-3 py-2 text-label">{!name ? "Type a name to search"
+                            : !personSearch ? "Searching…" : personSearch.failed ? "Couldn't search for people" : "No people found"}</p>
                     )}
                     {!searchingPeople && classCodes.length === 0 && clubMatches.length === 0 && (
                         <p className="px-3 py-2 text-label">{classesLoading ? "Searching…" : "No classes or clubs found"}</p>

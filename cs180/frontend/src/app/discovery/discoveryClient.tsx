@@ -1,76 +1,56 @@
 "use client";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import BannerCalendar from "@/components/discovery/bannerCalendar";
 import DiscoveryCircle from "@/components/discovery/discoveryCircle";
 import NavBar from "@/components/navBar/navBar";
-import type { Match } from "@/app/matches/actions";
 import type { CircleView } from "@/components/discovery/discoveryCircle";
 import { getStudentClubs } from "@/app/matches/actions";
 import ClubsModal from "@/components/discovery/clubsModal";
 import { sendFriendRequest, acceptFriendRequest, getFriendStatus } from "@/app/friends/actions";
 import type { FriendStatus } from "@/services/types";
 import DiscoverySearch, { type DiscoverySelection } from "@/components/discovery/discoverySearch";
-import { getStudentIdsFor } from "./actions";
-import { useInboxData, useViewerData } from "@/components/viewerData/viewerData";
+import { useViewerData } from "@/components/viewerData/viewerData";
 import { useDiscoveryPanel } from "@/components/discovery/useDiscoveryPanel";
-import { rankFriends } from "@/utils/rankFriends";
+import type { DiscoveryPage } from "./feedTypes";
+import { useDiscoveryFeed } from "./useDiscoveryFeed";
 
-const MATCH_BATCH_SIZE = 24;
-const NO_MATCHES: Match[] = [];
+function InitialFeed({ feed, onLoad }: { feed: Promise<DiscoveryPage | null>; onLoad: (page: DiscoveryPage | null) => void }) {
+    const page = use(feed);
+    useEffect(() => { onLoad(page); }, [onLoad, page]);
+    return null;
+}
 
-export default function DiscoveryClient({ initialMatches, forYouLimit }: { initialMatches: Match[]; forYouLimit?: number }) {
+export default function DiscoveryClient({ initialFeed }: { initialFeed: Promise<DiscoveryPage | null> }) {
     const { viewer, loadInbox, invalidateInbox } = useViewerData();
-    const { inbox, inboxError } = useInboxData();
     const viewerId = viewer?.id;
-    const cachedFriends = viewerId && inbox?.viewerId === viewerId ? inbox.friends : undefined;
-    const forYouMatches = useMemo(() => forYouLimit === undefined ? initialMatches : initialMatches.slice(0, forYouLimit), [initialMatches, forYouLimit]);
+    const { query: { view, filter }, page, loading, loadingMore, failed: feedError, changeQuery, revealMore, setInitialFeed, retry: retryFeed } = useDiscoveryFeed();
     const [preferredId, setPreferredId] = useState<string | null>(null);
-    const [view, setView] = useState<CircleView>("forYou");
-    const friendMatches = useMemo(() => cachedFriends ? rankFriends(cachedFriends, initialMatches) : null, [cachedFriends, initialMatches]);
-    const matches = view === "friends" ? friendMatches ?? (viewer === null ? NO_MATCHES : null) : forYouMatches;
-    const [visibleCount, setVisibleCount] = useState(MATCH_BATCH_SIZE);
     const [feedVersion, setFeedVersion] = useState(0);
 
     function resetVisibleMatches() {
         setClubsOpenFor(null);
-        setVisibleCount(MATCH_BATCH_SIZE);
+        setPreferredId(null);
         setFeedVersion((version) => version + 1);
     }
 
     function changeView(next: CircleView) {
-        setView(next);
+        if (next === view) return;
+        changeQuery({ view: next, filter });
         resetVisibleMatches();
     }
 
-    const [filter, setFilter] = useState<DiscoverySelection | null>(null);
-    const [filterIds, setFilterIds] = useState<Set<string> | null | undefined>(null);
-    const filterRequest = useRef(0);
     const discoveryCardRef = useRef<HTMLDivElement>(null);
 
-    async function changeFilter(next: DiscoverySelection | null) {
-        const request = ++filterRequest.current;
-        setFilter(next);
-        setFilterIds(next?.kind === "person" ? new Set([next.id]) : next ? undefined : null);
+    function changeFilter(next: DiscoverySelection | null) {
+        changeQuery({ view, filter: next });
         resetVisibleMatches();
-        if (!next || next.kind === "person") return;
-
-        const ids = new Set(await getStudentIdsFor(next));
-        if (request === filterRequest.current) setFilterIds(ids);
     }
 
-    const loading = matches === null || filterIds === undefined;
-    const shown = useMemo(() => {
-        if (matches === null || filterIds === undefined) return [];
-        return filterIds ? matches.filter((match) => filterIds.has(match.id)) : matches;
-    }, [matches, filterIds]);
-    const visibleMatches = useMemo(() => shown.slice(0, visibleCount), [shown, visibleCount]);
+    const visibleMatches = page.cards;
     const preferredMatch = visibleMatches.find((match) => match.id === preferredId);
     if (!loading && preferredId !== null && !preferredMatch) setPreferredId(null);
     const selected = preferredMatch ?? visibleMatches[0] ?? null;
     const selectedId = selected?.id ?? null;
-    const revealMore = useCallback(() => {
-        setVisibleCount((count) => count + MATCH_BATCH_SIZE);
-    }, []);
 
     const { displayed, pending, failed, retry, hover, cancelHover } = useDiscoveryPanel(viewer?.id, selected, loading);
     const canInteract = Boolean(displayed && displayed.person.id === selectedId);
@@ -172,8 +152,11 @@ export default function DiscoveryClient({ initialMatches, forYouLimit }: { initi
     })), [visibleMatches]);
     return (
         <div className="flex h-dvh w-full flex-col overflow-hidden bg-background px-4 py-3 sm:px-8 lg:px-[3.25vw] lg:pb-[calc(14*var(--frame-unit))] lg:pt-[calc(11*var(--frame-unit))] lg:[--frame-unit:min(0.069444vw,0.097656dvh)]">
+            <Suspense fallback={null}>
+                <InitialFeed feed={initialFeed} onLoad={setInitialFeed} />
+            </Suspense>
             <NavBar name={viewer?.name ?? ""} avatarUrl={viewer?.avatarUrl} discoveryCardRef={discoveryCardRef}
-                center={<DiscoverySearch filter={filter} count={shown.length} matches={matches ?? NO_MATCHES} onChange={changeFilter} />}
+                center={<DiscoverySearch filter={filter} count={page.count} view={view} onChange={changeFilter} />}
             />
 
             <div className="mx-auto mt-3 grid min-h-0 w-full flex-1 grid-rows-[minmax(0,1.2fr)_minmax(0,1fr)] gap-3 lg:mt-[calc(17*var(--frame-unit))] lg:max-w-[calc(1220px+12*var(--frame-unit))] lg:grid-cols-[minmax(0,70fr)_minmax(0,52fr)] lg:grid-rows-[minmax(0,1fr)] lg:gap-[calc(12*var(--frame-unit))]">
@@ -182,7 +165,7 @@ export default function DiscoveryClient({ initialMatches, forYouLimit }: { initi
                     name={displayed?.person.full_name ?? null}
                     avatarUrl={displayed?.avatarUrl}
                     bannerUrl={displayed?.bannerUrl}
-                    loading={loading}
+                    loading={loading || feedError === "page"}
                     busy={pending}
                     hasSelection={Boolean(selectedId)}
                     events={displayed?.events ?? []}
@@ -206,9 +189,8 @@ export default function DiscoveryClient({ initialMatches, forYouLimit }: { initi
                     view={view}
                     onViewChange={changeView}
                     feedVersion={feedVersion}
-                    loading={loading}
-                    onFriendsLoadRetry={view === "friends" && !cachedFriends && inboxError ? () => loadInbox() : undefined}
-                    onRevealMore={visibleCount < shown.length ? revealMore : undefined}
+                    loading={loading || feedError === "page"}
+                    onRevealMore={page.nextCursor && !feedError ? revealMore : undefined}
                 />
             </div>
 
@@ -219,7 +201,13 @@ export default function DiscoveryClient({ initialMatches, forYouLimit }: { initi
                 clubs={clubsLoading ? [] : clubs?.names ?? []}
                 loading={clubsLoading}
             />
-            <p role="status" className="sr-only">{failed ? `Couldn't load ${selected?.full_name}'s schedule.` : ""}</p>
+            <p role="status" className="sr-only">{loading || loadingMore ? "Loading matches" : failed ? `Couldn't load ${selected?.full_name}'s schedule.` : ""}</p>
+            {feedError && (
+                <div className="fixed inset-x-4 bottom-4 z-50 mx-auto flex w-fit items-center gap-3 rounded-xl border border-field-border bg-control-dark px-4 py-3 text-sm text-foreground">
+                    <p role="alert">{feedError === "more" ? "Couldn’t load more profiles." : "Couldn’t load profiles."}</p>
+                    <button type="button" onClick={retryFeed} className="font-semibold underline">Retry</button>
+                </div>
+            )}
             {failed && (
                 <div className="fixed inset-x-4 bottom-4 z-50 mx-auto flex w-fit items-center gap-3 rounded-xl border border-field-border bg-control-dark px-4 py-3 text-sm text-foreground">
                     <span aria-hidden="true">Couldn&apos;t load {selected?.full_name}&apos;s schedule.</span>
