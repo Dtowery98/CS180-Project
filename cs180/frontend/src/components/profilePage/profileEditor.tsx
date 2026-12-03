@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
-import { X } from "lucide-react";
+import { Check, X } from "lucide-react";
 import ClassSearch from "@/components/classSearch/lazyClassSearch";
 import { useSavedSchedule } from "@/components/classSearch/useSavedSchedule";
 import AddConnection from "@/components/connections/connectionsModal";
@@ -94,18 +94,18 @@ export default function ProfileEditor({ viewer, name, onSaveName, onClose }: Pro
     >
       <div
         ref={activePanel}
-        className={`panel-scrollbar max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-y-contain ${panel === "profile" ? "" : "rounded-3xl bg-background sm:rounded-[36px]"}`}
+        className={panel === "profile" ? undefined : `max-h-[calc(100dvh-2rem)] rounded-3xl bg-background sm:rounded-[36px] ${panel === "classes" ? "flex flex-col" : "panel-scrollbar overflow-y-auto overscroll-y-contain"}`}
       >
         {(panel === "clubs" || panel === "classes") && (
-          <header className="flex items-center justify-between gap-3 px-4 pb-3 pt-4 sm:px-6 sm:pt-5">
+          <header className="flex shrink-0 items-center justify-between gap-3 px-4 pb-3 pt-4 sm:px-6 sm:pt-5">
             <h2 className="text-xl font-semibold sm:text-2xl">{titles[panel]}</h2>
             <button type="button" onClick={dismiss} disabled={saving} className={action}>
               Back to profile
             </button>
           </header>
         )}
-        <div hidden={panel !== "profile"}>
-          <div className="relative h-[clamp(410px,73dvh,660px)] [--frame-unit:0.9px]">
+        <div hidden={panel !== "profile"} className={panel === "profile" ? "flex h-[calc(100dvh-2rem)] flex-col" : undefined}>
+          <div className="relative min-h-0 flex-1 [--frame-unit:0.9px]">
             <button
               type="button"
               aria-label="Close"
@@ -138,7 +138,9 @@ export default function ProfileEditor({ viewer, name, onSaveName, onClose }: Pro
                       }}
                     >
                       <ProfileInfo name={draftName} editing compact onChange={({ name }) => setDraftName(name)} />
-                      <button type="submit" className={action}>Save name</button>
+                      <button type="submit" aria-label="Save name" title="Save name" className="grid size-10 cursor-pointer place-items-center rounded-full border border-control-border bg-control-dark text-foreground hover:bg-field focus-visible:outline-2">
+                        <Check className="size-5" aria-hidden="true" />
+                      </button>
                     </form>
                     <div className="flex flex-wrap gap-2">
                       <button type="button" onClick={(event) => openPanel("clubs", event)} className={action}>Add clubs</button>
@@ -153,7 +155,7 @@ export default function ProfileEditor({ viewer, name, onSaveName, onClose }: Pro
             />
           </div>
           {pictures.pending && (
-            <div className="flex flex-wrap items-center justify-end gap-3 pt-3">
+            <div className="flex shrink-0 flex-wrap items-center justify-end gap-3 pt-3">
               {pictures.error && <p role="alert" className="mr-auto text-sm text-red-400">{pictures.error}</p>}
               <button
                 type="button"
@@ -172,21 +174,23 @@ export default function ProfileEditor({ viewer, name, onSaveName, onClose }: Pro
           </section>
         )}
         {panel === "classes" && (
-          <section className="space-y-3 px-4 pb-4 sm:px-6 sm:pb-5">
-            {schedule.savedSections ? (
-              <ClassSearch
-                saved={schedule.savedSections}
-                busy={schedule.saving}
-                onAdd={schedule.addSections}
-                onRemove={schedule.removeSavedSection}
-              />
-            ) : schedule.loadError ? (
-              <p role="alert">
-                Couldn&apos;t load your classes. <button type="button" className="cursor-pointer underline" onClick={schedule.retry}>Retry</button>
-              </p>
-            ) : <p role="status">Loading classes…</p>}
-            {schedule.error && <p role="alert" className="text-sm text-red-400">{schedule.error}</p>}
-            <div className="h-[min(56dvh,520px)] overflow-hidden rounded-2xl bg-calendar-surface [color-scheme:dark]">
+          <section className="flex min-h-0 flex-col gap-3 px-4 pb-4 sm:px-6 sm:pb-5">
+            <div className="shrink-0">
+              {schedule.savedSections ? (
+                <ClassSearch
+                  saved={schedule.savedSections}
+                  busy={schedule.saving}
+                  onAdd={schedule.addSections}
+                  onRemove={schedule.removeSavedSection}
+                />
+              ) : schedule.loadError ? (
+                <p role="alert">
+                  Couldn&apos;t load your classes. <button type="button" className="cursor-pointer underline" onClick={schedule.retry}>Retry</button>
+                </p>
+              ) : <p role="status">Loading classes…</p>}
+              {schedule.error && <p role="alert" className="text-sm text-red-400">{schedule.error}</p>}
+            </div>
+            <div className="h-[min(56dvh,520px)] min-h-0 overflow-hidden rounded-2xl bg-calendar-surface [color-scheme:dark]">
               <Calendar fillHeight extraEvents={events} />
             </div>
           </section>
