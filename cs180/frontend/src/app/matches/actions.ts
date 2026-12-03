@@ -25,9 +25,48 @@ type Row = {
 
 // Other students ranked by how many hours you're both free
 export async function getFreeTimeMatches(): Promise<Match[]> {
+    const userId = await currentUserId();
+    if (!userId) return [];
+    return computeMatches(userId);
+}
+
+// Only the people you're friends with, ranked the same way.
+// Friends with no saved classes still show up, with 0 shared hours.
+export async function getFriendMatches(): Promise<Match[]> {
+    const userId = await currentUserId();
+    if (!userId) return [];
+    try {
+        const [friends, matches] = await Promise.all([
+            createDatabase().getFriends(userId),
+            computeMatches(userId),
+        ]);
+        const byId = new Map(matches.map((match) => [match.id, match]));
+        return friends
+            .map((friend) => byId.get(friend.id) ?? {
+                id: friend.id,
+                full_name: friend.full_name,
+                avatar_url: friend.avatar_url,
+                sharedCourses: [],
+                sharedFreeHours: 0,
+                sharedFreeSlots: [],
+            })
+            .sort((a, b) => b.sharedFreeHours - a.sharedFreeHours);
+    } catch (error) {
+        console.error("getFriendMatches error:", error);
+        return [];
+    }
+}
+
+async function currentUserId(): Promise<string | null> {
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return [];
+    return user?.id ?? null;
+}
+
+// Every other student, sorted by shared free hours (most first)
+async function computeMatches(userId: string): Promise<Match[]> {
+    const user = { id: userId };
+    const supabase = await createClient();
 
     // Group rows by student: id -> { name, photo, meetings, courses }
     const students = new Map<string, {

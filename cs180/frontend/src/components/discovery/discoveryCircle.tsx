@@ -136,7 +136,20 @@ function CirclePattern({ people, selectedId, onSelect, reducedMotion }: CirclePa
 
 type ReusedPortrait = { id: string; image: string };
 
-export default function DiscoveryCircle({ people, selectedId, onSelect }: CircleProps) {
+// Which people the circle shows: everyone ranked for you, or only your friends
+export type CircleView = "forYou" | "friends";
+
+const VIEW_TABS: { value: CircleView; label: string }[] = [
+    { value: "forYou", label: "For You" },
+    { value: "friends", label: "Friends" },
+];
+
+type DiscoveryCircleProps = CircleProps & {
+    view?: CircleView;
+    onViewChange?: (view: CircleView) => void;
+};
+
+export default function DiscoveryCircle({ people, selectedId, onSelect, view = "forYou", onViewChange }: DiscoveryCircleProps) {
     const reducedMotion = Boolean(useReducedMotion());
     const peopleById = new Map(people.map((person) => [person.id, person]));
     const uniquePeople = [...peopleById.values()];
@@ -187,7 +200,7 @@ export default function DiscoveryCircle({ people, selectedId, onSelect }: Circle
 
         for (const group of scroller.children) observer.observe(group);
         return () => observer.disconnect();
-    }, [lastId, gapCount]);
+    }, [lastId, gapCount, view]);
 
     const finalOffset = Math.floor((uniquePeople.length - 1) / groupSize) * groupSize;
     const finalIds = new Set(uniquePeople.slice(finalOffset).map((person) => person.id));
@@ -224,9 +237,36 @@ export default function DiscoveryCircle({ people, selectedId, onSelect }: Circle
     return (
         <section className="min-h-0 min-w-0">
             <div className="mx-auto flex h-full w-full max-w-[520px] flex-col">
+                {onViewChange && (
+                    <div role="tablist" aria-label="Circle view" className="mx-auto mb-2 flex shrink-0 gap-1 rounded-full border border-field-border bg-circle-surface p-1">
+                        {VIEW_TABS.map((tab) => {
+                            const active = tab.value === view;
+                            return (
+                                <button
+                                    key={tab.value}
+                                    type="button"
+                                    role="tab"
+                                    aria-selected={active}
+                                    onClick={() => {
+                                        if (!active) onViewChange(tab.value);
+                                    }}
+                                    className={`rounded-full px-4 py-1 text-sm font-medium transition-colors ${active ? "bg-background text-foreground shadow-sm" : "text-label hover:text-foreground"}`}
+                                >
+                                    {tab.label}
+                                </button>
+                            );
+                        })}
+                    </div>
+                )}
                 <div className="flex min-h-0 flex-1 items-start justify-center [container-type:size]">
                     <div className="@container relative aspect-[471/555] w-[min(100%,84.86cqh)] overflow-hidden rounded-[min(50px,8cqh)] border border-field-border bg-circle-surface">
+                        {view === "friends" && uniquePeople.length === 0 && (
+                            <p className="absolute inset-0 flex items-center justify-center px-[10cqw] text-center text-[clamp(13px,4.5cqw,20px)] text-label">
+                                No friends yet. Add people from For You!
+                            </p>
+                        )}
                         <div
+                            key={view}
                             ref={scrollRef}
                             role="region"
                             aria-label="Your Circle portraits"
