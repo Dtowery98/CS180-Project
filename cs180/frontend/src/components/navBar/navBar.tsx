@@ -17,7 +17,7 @@ type NavBarProps = {
   avatarUrl: string | null | undefined;
   onSearch?: (query: string) => void;
   onQueryChange?: (query: string) => void;
-  center?: ReactNode; // replaces the search bar
+  center?: ReactNode; // replaces the search bar, or hides it when null
   actions?: ReactNode; // replaces inbox + profile chip + Log out
 };
 
@@ -36,14 +36,14 @@ export default function NavBar({ name, avatarUrl, onSearch, onQueryChange, cente
         </Link>
 
         {/* MIDDLE */}
-        {center ? (
-          <div className="col-span-2 row-start-2 md:col-span-1 md:col-start-2 md:row-start-1">{center}</div>
-        ) : (
+        {center === undefined ? (
           <SearchBar
             onSearch={onSearch}
             onQueryChange={onQueryChange}
             className="col-span-2 row-start-2 mx-auto max-w-md md:col-span-1 md:col-start-2 md:row-start-1 lg:max-w-[min(520px,calc(520*var(--frame-unit,1px)))]"
           />
+        ) : center && (
+          <div className="col-span-2 row-start-2 md:col-span-1 md:col-start-2 md:row-start-1">{center}</div>
         )}
 
         {/* RIGHT */}

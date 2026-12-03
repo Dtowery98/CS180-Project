@@ -11,7 +11,6 @@ function EditableClubs({ initial, onChange }: { initial: string[]; onChange?: (c
     <ProfileClubs
       clubs={clubs}
       allClubs={allClubs}
-      editing
       onChange={(next) => {
         onChange?.(next);
         setClubs(next);
@@ -36,19 +35,8 @@ function openPicker() {
   return screen.getByRole("dialog", { name: "Pick clubs" });
 }
 
-test("shows your clubs as read-only chips", () => {
-  render(<ProfileClubs clubs={["Chess Club", "Hiking Club"]} allClubs={allClubs} editing={false} onChange={jest.fn()} />);
-
-  expect(screen.getByRole("heading", { name: "Clubs" })).toBeInTheDocument();
-  expect(chips()).toEqual(["Chess Club", "Hiking Club"]);
-  expect(screen.queryByRole("button")).not.toBeInTheDocument();
-});
-
-test("says when you have no clubs", () => {
-  const { rerender } = render(<ProfileClubs clubs={[]} allClubs={allClubs} editing={false} onChange={jest.fn()} />);
-  expect(screen.getByText("No clubs yet.")).toBeInTheDocument();
-
-  rerender(<ProfileClubs clubs={[]} allClubs={allClubs} editing onChange={jest.fn()} />);
+test("shows how to add clubs when the list is empty", () => {
+  render(<EditableClubs initial={[]} />);
   expect(screen.getByText("Press + to add your clubs.")).toBeInTheDocument();
 });
 

@@ -40,15 +40,22 @@ async function openProfile() {
     </ViewerDataProvider>,
   );
   await screen.findByRole("heading", { name: "Alex Smith" });
-  await screen.findByText("Chess Club");
+  fireEvent.click(screen.getByRole("button", { name: "Clubs" }));
+  const dialog = screen.getByRole("dialog", { name: "Alex Smith's clubs" });
+  await within(dialog).findByText("Chess Club");
+  fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
 }
 
-test("loads your name and the clubs you picked in onboarding", async () => {
+test("opens the Discovery club view and keeps the search bar off the profile", async () => {
   await openProfile();
 
-  expect(screen.getAllByText("Alex Smith").length).toBeGreaterThan(0);
-  expect(screen.getByText("Chess Club")).toBeInTheDocument();
-  expect(screen.queryByText("Hiking Club")).not.toBeInTheDocument();
+  expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Clubs" }));
+  const dialog = screen.getByRole("dialog", { name: "Alex Smith's clubs" });
+  expect(within(dialog).getByText("Chess Club")).toBeInTheDocument();
+  expect(within(dialog).queryByText("Hiking Club")).not.toBeInTheDocument();
+  expect(within(dialog).queryByRole("button", { name: "Chess Club" })).not.toBeInTheDocument();
 });
 
 test("Cancel throws away your edits", async () => {
@@ -60,6 +67,7 @@ test("Cancel throws away your edits", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
 
   expect(screen.getByRole("heading", { name: "Alex Smith" })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Clubs" }));
   expect(screen.getByText("Chess Club")).toBeInTheDocument();
   expect(saveMyClubs).not.toHaveBeenCalled();
 });
@@ -87,6 +95,7 @@ test("Save sends your picked clubs to the database by id", async () => {
 
   await waitFor(() => expect(saveMyClubs).toHaveBeenCalledWith([1, 2]));
   expect(await screen.findByRole("button", { name: "Edit profile" })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Clubs" }));
   expect(screen.getByText("Hiking Club")).toBeInTheDocument();
 });
 

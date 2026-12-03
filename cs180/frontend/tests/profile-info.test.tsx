@@ -1,43 +1,32 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import ProfileInfo from "@/components/profilePage/profileInfo";
 
-test("shows your name and bio", () => {
-  render(<ProfileInfo name="Alex Smith" bio="CS major who likes chess" editing={false} onChange={jest.fn()} />);
+test("shows your name without a bio", () => {
+  render(<ProfileInfo name="Alex Smith" editing={false} onChange={jest.fn()} />);
 
   expect(screen.getByRole("heading", { name: "Alex Smith" })).toBeInTheDocument();
-  expect(screen.getByText("CS major who likes chess")).toBeInTheDocument();
+  expect(screen.queryByText("No bio yet.")).not.toBeInTheDocument();
   expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
 });
 
-test("says when there's no bio yet", () => {
-  render(<ProfileInfo name="Alex Smith" bio="" editing={false} onChange={jest.fn()} />);
-
-  expect(screen.getByText("No bio yet.")).toBeInTheDocument();
-});
-
-test("edit mode turns the name and bio into text boxes", () => {
-  render(<ProfileInfo name="Alex Smith" bio="Hi" editing onChange={jest.fn()} />);
+test("edit mode shows a display name field", () => {
+  render(<ProfileInfo name="Alex Smith" editing onChange={jest.fn()} />);
 
   expect(screen.queryByRole("heading")).not.toBeInTheDocument();
   expect(screen.getByRole("textbox", { name: "Display name" })).toHaveValue("Alex Smith");
-  expect(screen.getByRole("textbox", { name: /^Bio/ })).toHaveValue("Hi");
+  expect(screen.queryByRole("textbox", { name: /^Bio/ })).not.toBeInTheDocument();
 });
 
-test("typing sends only the field that changed", () => {
+test("typing updates the display name", () => {
   const onChange = jest.fn();
-  render(<ProfileInfo name="Alex Smith" bio="Hi" editing onChange={onChange} />);
+  render(<ProfileInfo name="Alex Smith" editing onChange={onChange} />);
 
   fireEvent.change(screen.getByRole("textbox", { name: "Display name" }), { target: { value: "Alexa" } });
   expect(onChange).toHaveBeenLastCalledWith({ name: "Alexa" });
-
-  fireEvent.change(screen.getByRole("textbox", { name: /^Bio/ }), { target: { value: "Hello there" } });
-  expect(onChange).toHaveBeenLastCalledWith({ bio: "Hello there" });
 });
 
-test("limits the name and bio length and counts bio characters", () => {
-  render(<ProfileInfo name="Alex Smith" bio="Hello" editing onChange={jest.fn()} />);
+test("limits the display name length", () => {
+  render(<ProfileInfo name="Alex Smith" editing onChange={jest.fn()} />);
 
   expect(screen.getByRole("textbox", { name: "Display name" })).toHaveAttribute("maxLength", "40");
-  expect(screen.getByRole("textbox", { name: /^Bio/ })).toHaveAttribute("maxLength", "160");
-  expect(screen.getByText("5/160")).toBeInTheDocument();
 });

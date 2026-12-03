@@ -7,12 +7,12 @@
 //  - Classes:  saved right away in the class pop-up (addSection/removeSection, like step 2)
 //  - Contacts: saved by the Connections screen's own Save button (saveMyContacts)
 //  - Banner:   saved on "Save changes" (POST to /onboarding/step1/banner, same as onboarding step 1)
-//  - Name, bio: on screen only for now — the database has no way to save them yet.
-//    TODO (database): add columns + IDatabase methods, then save them in handleSave.
+//  - Name: on screen only for now — the database has no way to save it yet.
 //
 // Editing: `draft` is a copy of the profile you edit. Cancel throws it away;
 // Save changes saves it and makes it the real one.
 import { useEffect, useMemo, useState } from "react";
+import ClubsModal from "@/components/discovery/clubsModal";
 import NavBar from "@/components/navBar/navBar";
 import ProfileBanner from "@/components/profilePage/profileBanner";
 import ProfileInfo from "@/components/profilePage/profileInfo";
@@ -32,7 +32,6 @@ const pill = "rounded-full border border-control-border px-5 py-2 text-sm font-m
 // The parts of the profile that go through Edit -> Save/Cancel
 type EditableProfile = {
   name: string;
-  bio: string;
   avatarUrl: string | null;
   banner: string | null;
   clubs: string[]; // club names (the picker and chips use names; the database uses ids)
@@ -68,8 +67,9 @@ function imageToPng(file: File, width: number, height: number): Promise<Blob> {
 
 export default function ProfilePage() {
   const { viewer, updateImage } = useViewerData();
-  const [localInfo, setLocalInfo] = useState<{ name: string; bio: string } | null>(null);
-  const [savedClubs, setSavedClubs] = useState<string[]>([]);
+  const [localName, setLocalName] = useState<string | null>(null);
+  const [savedClubs, setSavedClubs] = useState<string[] | null>(null);
+  const [clubsOpen, setClubsOpen] = useState(false);
   const [draft, setDraft] = useState<EditableProfile | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -93,11 +93,10 @@ export default function ProfilePage() {
   const allClubs = useMemo(() => clubOptions.map((club) => club.name), [clubOptions]);
 
   const saved: EditableProfile = {
-    name: localInfo?.name ?? viewer?.name ?? "",
-    bio: localInfo?.bio ?? "",
+    name: localName ?? viewer?.name ?? "",
     avatarUrl: viewer?.avatarUrl ?? null,
     banner: viewer?.bannerUrl ?? null,
-    clubs: savedClubs,
+    clubs: savedClubs ?? [],
   };
   const editing = draft !== null;
   const profile = draft ?? saved; // what's on screen
@@ -106,6 +105,7 @@ export default function ProfilePage() {
   const update = (patch: Partial<EditableProfile>) => setDraft((d) => (d ? { ...d, ...patch } : d));
 
   function startEditing() {
+    setClubsOpen(false);
     setError("");
     setNewPhoto(null);
     setNewBanner(null);
@@ -179,8 +179,8 @@ export default function ProfilePage() {
         if (result.error) return setError(result.error);
       }
 
-      // TODO (database): save name and bio here once the database supports them.
-      setLocalInfo({ name: draft.name.trim() || saved.name, bio: draft.bio.trim() });
+      // TODO (database): save the name here once the database supports it.
+      setLocalName(draft.name.trim() || saved.name);
       setSavedClubs(draft.clubs);
       setDraft(null);
     } catch (e) {
@@ -198,12 +198,12 @@ export default function ProfilePage() {
         name={viewer ? saved.name : ""}
         avatarUrl={viewer?.avatarUrl}
         center={
-          editing && (
+          editing ? (
             <div className="text-center">
               <h1 className="text-2xl font-semibold text-[#fafafa] sm:text-3xl">Edit your profile</h1>
               <p className="text-xs text-label">Make changes to your R&apos;Space profile</p>
             </div>
-          )
+          ) : null
         }
         actions={
           editing && (
@@ -241,7 +241,6 @@ export default function ProfilePage() {
           <div className="min-w-0 space-y-8">
             {viewer ? <ProfileInfo
               name={profile.name}
-              bio={profile.bio}
               editing={editing}
               onChange={(patch) => update(patch)}
             /> : <p role="status" className="text-sm text-label">{viewer === undefined ? "Loading profile…" : "Profile unavailable."}</p>}
@@ -250,18 +249,35 @@ export default function ProfilePage() {
               editing={editing}
               onSaved={() => getMyContacts().then(setContacts)}
             />
-            <ProfileClubs
-              clubs={profile.clubs}
-              allClubs={allClubs}
-              editing={editing}
-              onChange={(clubs) => update({ clubs })}
-            />
+            {editing ? (
+              <ProfileClubs
+                clubs={profile.clubs}
+                allClubs={allClubs}
+                onChange={(clubs) => update({ clubs })}
+              />
+            ) : viewer && (
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                onClick={() => setClubsOpen(true)}
+                className={`${pill} cursor-pointer bg-control-dark font-semibold text-[#fafafa]`}
+              >
+                Clubs
+              </button>
+            )}
           </div>
 
           {/* Right column */}
           <ProfileSchedule sections={sections} editing={editing} onSectionsChange={setSections} />
         </div>
       </div>
+      <ClubsModal
+        open={clubsOpen}
+        onClose={() => setClubsOpen(false)}
+        name={saved.name}
+        clubs={saved.clubs}
+        loading={savedClubs === null}
+      />
     </main>
   );
 }
