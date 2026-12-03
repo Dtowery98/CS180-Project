@@ -36,8 +36,8 @@ export async function POST(request: Request) {
       return Response.json({ error: "That photo couldn't be read." }, { status: 400 });
     }
 
-    await createDatabase().setAvatar(user.id, photo);
-    return new Response(null, { status: 204 });
+    const url = await createDatabase().setAvatar(user.id, photo);
+    return Response.json({ viewerId: user.id, url });
   } catch (error) {
     console.error("Avatar upload failed:", error);
     return Response.json({ error: "Couldn't save your photo. Please try again." }, { status: 500 });

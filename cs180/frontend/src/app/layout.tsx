@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
+import { Suspense } from "react";
+import ViewerBootstrap from "@/components/viewerData/viewerBootstrap";
+import { ViewerDataProvider } from "@/components/viewerData/viewerData";
 import "./globals.css";
 
 const plusJakartaSans = localFont({
@@ -20,7 +23,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${plusJakartaSans.variable} h-full font-sans antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        <ViewerDataProvider>
+          <Suspense fallback={null}><ViewerBootstrap /></Suspense>
+          {children}
+        </ViewerDataProvider>
+      </body>
     </html>
   );
 }

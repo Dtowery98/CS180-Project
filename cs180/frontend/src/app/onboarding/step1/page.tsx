@@ -5,9 +5,11 @@ import { useRouter } from "next/navigation";
 import OnboardingNavbar from "@/components/onboardingNav/onboardingNav";
 import PictureUpload from "@/components/pictureUpload/pictureUpload";
 import Button from "@/components/ui/button";
+import { useViewerData } from "@/components/viewerData/viewerData";
 
 export default function OnboardingPage() {
   const router = useRouter();
+  const { updateImage } = useViewerData();
   const [photo, setPhoto] = useState<Blob | null>(null);
   const [banner, setBanner] = useState<Blob | null>(null);
   const [saving, setSaving] = useState(false);
@@ -20,12 +22,12 @@ export default function OnboardingPage() {
 
     // Whatever the student picked each to its own upload route
     const uploads = [
-      { blob: photo, url: "/onboarding/step1/avatar", fallback: "Couldn't save your photo. Please try again." },
-      { blob: banner, url: "/onboarding/step1/banner", fallback: "Couldn't save your banner. Please try again." },
-    ];
+      { blob: photo, url: "/onboarding/step1/avatar", field: "avatarUrl", fallback: "Couldn't save your photo. Please try again." },
+      { blob: banner, url: "/onboarding/step1/banner", field: "bannerUrl", fallback: "Couldn't save your banner. Please try again." },
+    ] as const;
 
     try {
-      for (const { blob, url, fallback } of uploads) {
+      for (const { blob, url, field, fallback } of uploads) {
         if (!blob) continue; // skipped this one
         const response = await fetch(url, { method: "POST", body: blob });
         if (!response.ok) {
@@ -34,6 +36,8 @@ export default function OnboardingPage() {
           setSaving(false);
           return;
         }
+        const uploaded = await response.json();
+        updateImage(uploaded.viewerId, field, uploaded.url);
       }
       router.push("/onboarding/step2");
     } catch {

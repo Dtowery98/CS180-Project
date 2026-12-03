@@ -19,7 +19,7 @@ import ProfileInfo from "@/components/profilePage/profileInfo";
 import ProfileContacts from "@/components/profilePage/profileConnections";
 import ProfileClubs from "@/components/profilePage/profileClubs";
 import ProfileSchedule from "@/components/profilePage/profileScheduler";
-import { getMyProfile } from "@/app/matches/actions";
+import { useViewerData } from "@/components/viewerData/viewerData";
 import { getMySections } from "@/app/onboarding/step2/actions";
 import { getClubOptions, getMyClubIds, saveMyClubs } from "@/app/onboarding/step3/actions";
 import { getMyContacts } from "@/app/contacts/actions";
@@ -37,8 +37,6 @@ type EditableProfile = {
   banner: string | null;
   clubs: string[]; // club names (the picker and chips use names; the database uses ids)
 };
-
-const EMPTY: EditableProfile = { name: "", bio: "", avatarUrl: null, banner: null, clubs: [] };
 
 // Turns a picked image into the PNG the upload routes accept: exactly width x height,
 // cropped from the center (square for photos, 3:1 for banners)
@@ -69,7 +67,9 @@ function imageToPng(file: File, width: number, height: number): Promise<Blob> {
 }
 
 export default function ProfilePage() {
-  const [saved, setSaved] = useState<EditableProfile>(EMPTY);
+  const { viewer, updateImage } = useViewerData();
+  const [localInfo, setLocalInfo] = useState<{ name: string; bio: string } | null>(null);
+  const [savedClubs, setSavedClubs] = useState<string[]>([]);
   const [draft, setDraft] = useState<EditableProfile | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -82,15 +82,9 @@ export default function ProfilePage() {
 
   // ---- load everything once ----
   useEffect(() => {
-    Promise.all([getMyProfile(), getClubOptions(), getMyClubIds()]).then(([me, options, myIds]) => {
+    Promise.all([getClubOptions(), getMyClubIds()]).then(([options, myIds]) => {
       setClubOptions(options);
-      setSaved((s) => ({
-        ...s,
-        name: me?.full_name ?? "",
-        avatarUrl: me?.avatar_url ?? null,
-        banner: me?.banner_url ?? null,
-        clubs: options.filter((club) => myIds.includes(club.id)).map((club) => club.name),
-      }));
+      setSavedClubs(options.filter((club) => myIds.includes(club.id)).map((club) => club.name));
     });
     getMySections().then(setSections);
     getMyContacts().then(setContacts);
@@ -98,6 +92,13 @@ export default function ProfilePage() {
 
   const allClubs = useMemo(() => clubOptions.map((club) => club.name), [clubOptions]);
 
+  const saved: EditableProfile = {
+    name: localInfo?.name ?? viewer?.name ?? "",
+    bio: localInfo?.bio ?? "",
+    avatarUrl: viewer?.avatarUrl ?? null,
+    banner: viewer?.bannerUrl ?? null,
+    clubs: savedClubs,
+  };
   const editing = draft !== null;
   const profile = draft ?? saved; // what's on screen
 
@@ -150,6 +151,9 @@ export default function ProfilePage() {
           const result = await response.json().catch(() => null);
           return setError(result?.error ?? "Couldn't save your photo. Please try again.");
         }
+        const uploaded = await response.json();
+        updateImage(uploaded.viewerId, "avatarUrl", uploaded.url);
+        update({ avatarUrl: uploaded.url });
         setNewPhoto(null);
       }
 
@@ -160,6 +164,9 @@ export default function ProfilePage() {
           const result = await response.json().catch(() => null);
           return setError(result?.error ?? "Couldn't save your banner. Please try again.");
         }
+        const uploaded = await response.json();
+        updateImage(uploaded.viewerId, "bannerUrl", uploaded.url);
+        update({ banner: uploaded.url });
         setNewBanner(null);
       }
 
@@ -173,7 +180,8 @@ export default function ProfilePage() {
       }
 
       // TODO (database): save name and bio here once the database supports them.
-      setSaved({ ...draft, name: draft.name.trim() || saved.name, bio: draft.bio.trim() });
+      setLocalInfo({ name: draft.name.trim() || saved.name, bio: draft.bio.trim() });
+      setSavedClubs(draft.clubs);
       setDraft(null);
     } catch (e) {
       console.error("Profile save failed:", e);
@@ -187,8 +195,8 @@ export default function ProfilePage() {
   return (
     <main className="min-h-dvh w-full bg-background px-4 py-3 sm:px-8 lg:px-[3.25vw]">
       <NavBar
-        name={saved.name}
-        avatarUrl={saved.avatarUrl}
+        name={viewer ? saved.name : ""}
+        avatarUrl={viewer?.avatarUrl}
         center={
           editing && (
             <div className="text-center">
@@ -219,24 +227,24 @@ export default function ProfilePage() {
         )}
 
         <ProfileBanner
-          banner={profile.banner}
-          avatarUrl={profile.avatarUrl}
+          banner={draft ? draft.banner : viewer?.bannerUrl}
+          avatarUrl={draft ? draft.avatarUrl : viewer?.avatarUrl}
           name={profile.name}
           editing={editing}
           onBannerChange={changeBanner}
           onAvatarChange={changeAvatar}
-          onEditClick={startEditing}
+          onEditClick={viewer ? startEditing : undefined}
         />
 
         <div className="grid gap-10 lg:grid-cols-[380px_minmax(0,1fr)] xl:grid-cols-[460px_minmax(0,1fr)]">
           {/* Left column */}
           <div className="min-w-0 space-y-8">
-            <ProfileInfo
+            {viewer ? <ProfileInfo
               name={profile.name}
               bio={profile.bio}
               editing={editing}
               onChange={(patch) => update(patch)}
-            />
+            /> : <p role="status" className="text-sm text-label">{viewer === undefined ? "Loading profile…" : "Profile unavailable."}</p>}
             <ProfileContacts
               contacts={contacts}
               editing={editing}

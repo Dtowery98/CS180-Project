@@ -5,7 +5,8 @@ import dynamic from "next/dynamic";
 import Image from "next/image";
 import NumberFlow from "@number-flow/react";
 import Lenis from "lenis";
-import { getMyProfile } from "@/app/matches/actions";
+import ProfileAvatar from "@/components/viewerData/profileAvatar";
+import { useViewerData } from "@/components/viewerData/viewerData";
 import Logo from "@/components/logo";
 import Button from "@/components/ui/button";
 import Calendar from "@/components/ui/calendar";
@@ -24,7 +25,7 @@ export default function OnboardingPage() {
   const [savedSections, setSections] = useState<SectionResult[] | null>(null);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
-  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  const { viewer } = useViewerData();
   const sections = savedSections ?? [];
 
   useEffect(() => {
@@ -45,10 +46,6 @@ export default function OnboardingPage() {
       .then(setSections)
       .catch(() => setError("Couldn’t load your classes."))
       .finally(() => setBusy(false));
-
-    getMyProfile()
-      .then((profile) => setAvatarUrl(profile?.avatar_url ?? null))
-      .catch(() => setAvatarUrl(null));
   }, []);
 
   async function addSections(items: SectionResult[]) {
@@ -130,14 +127,7 @@ export default function OnboardingPage() {
                 Free time
                 <span className={styles.pointer} aria-hidden="true">
                   <Image src={`${assets}/pointer.svg`} alt="" width={18} height={18} />
-                  <Image
-                    src={avatarUrl ?? "/Circular-visual-01.svg"}
-                    alt=""
-                    width={25}
-                    height={25}
-                    unoptimized
-                    className={styles.avatar}
-                  />
+                  <ProfileAvatar url={viewer?.avatarUrl} className={`${styles.avatar} size-[25px]`} />
                 </span>
               </span>
             </div>

@@ -10,10 +10,11 @@ import Logo from "@/components/logo";
 import SearchBar from "@/components/ui/searchBar";
 import LogoutButton from "@/components/logoutButton";
 import FriendList from "@/components/friendList/friendList";
+import ProfileAvatar from "@/components/viewerData/profileAvatar";
 
 type NavBarProps = {
   name: string;
-  avatarUrl: string | null;
+  avatarUrl: string | null | undefined;
   onSearch?: (query: string) => void;
   onQueryChange?: (query: string) => void;
   center?: ReactNode; // replaces the search bar
@@ -61,11 +62,13 @@ export default function NavBar({ name, avatarUrl, onSearch, onQueryChange, cente
               </button>
               <Link
                 href="/profile"
+                aria-label={name || "My profile"}
                 className="inline-flex items-center gap-2.5 rounded-full border border-white/10 bg-white/5 py-1.5 pl-1.5 pr-3.5 shadow-[0_8px_24px_-8px_rgba(0,0,0,0.40)]"
               >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={avatarUrl ?? "/Circular-visual-01.svg"} alt="" className="size-9 shrink-0 rounded-full object-cover sm:size-11" />
-                <span className="whitespace-nowrap text-sm font-medium leading-none text-foreground sm:text-base">{name}</span>
+                <ProfileAvatar url={avatarUrl} className="size-9 shrink-0 sm:size-11" />
+                <span className="whitespace-nowrap text-sm font-medium leading-none text-foreground sm:text-base">
+                  {name || <span aria-hidden="true" className="block h-3 w-16 rounded bg-white/10" />}
+                </span>
               </Link>
               <LogoutButton />
             </>

@@ -5,23 +5,26 @@ import DiscoveryCircle from "@/components/discovery/discoveryCircle";
 import NavBar from "@/components/navBar/navBar";
 import { getFreeTimeMatches, getFriendMatches, type Match } from "@/app/matches/actions";
 import type { CircleView } from "@/components/discovery/discoveryCircle";
-import { getStudentSchedule, getMyProfile, getStudentClubs } from "@/app/matches/actions";
+import { getStudentSchedule, getStudentClubs } from "@/app/matches/actions";
 import ClubsModal from "@/components/discovery/clubsModal";
 import { sectionsToEvents } from "@/utils/schedule";
-import type { Profile, SectionResult } from "@/services/types";
+import type { SectionResult } from "@/services/types";
 import { sendFriendRequest, acceptFriendRequest, getFriendStatus } from "@/app/friends/actions";
 import type { FriendStatus } from "@/services/types";
 import DiscoverySearch from "@/components/discovery/discoverySearch";
 import { getStudentIdsFor } from "./actions";
 import type { DiscoveryFilter } from "@/services/types";
+import { useViewerData } from "@/components/viewerData/viewerData";
 
 const MATCH_BATCH_SIZE = 24;
 
 export default function Discovery() {
+    const { viewer, loadInbox, invalidateInbox } = useViewerData();
     const [matches, setMatches] = useState<Match[] | null>(null);
     const [preferredId, setPreferredId] = useState<string | null>(null);
     const [view, setView] = useState<CircleView>("forYou");
     const [reloadKey, setReloadKey] = useState(0);
+    const friendsReloadKey = view === "friends" ? reloadKey : 0;
     const [visibleCount, setVisibleCount] = useState(MATCH_BATCH_SIZE);
     const [feedVersion, setFeedVersion] = useState(0);
 
@@ -36,7 +39,7 @@ export default function Discovery() {
         return () => {
             cancelled = true;
         };
-    }, [view, reloadKey]);
+    }, [view, friendsReloadKey]);
 
     function resetVisibleMatches() {
         setVisibleCount(MATCH_BATCH_SIZE);
@@ -79,12 +82,13 @@ export default function Discovery() {
     }, []);
 
     const [schedule, setSchedule] = useState<{ studentId: string; sections: SectionResult[] } | null>(null);
-    const [me, setMe] = useState<Profile | null>(null);
+    const canPrefetchInbox = Boolean(viewer && matches !== null);
 
-    // Load your own profile once (for the header chip)
     useEffect(() => {
-        getMyProfile().then(setMe);
-    }, []);
+        if (!canPrefetchInbox) return;
+        const timer = window.setTimeout(() => loadInbox(true), 0);
+        return () => window.clearTimeout(timer);
+    }, [canPrefetchInbox, loadInbox, viewer?.id]);
 
     // Whenever the selected person changes, load their schedule
     useEffect(() => {
@@ -115,35 +119,63 @@ export default function Discovery() {
         };
     }, [selectedId]);
 
-    const [friendStatus, setFriendStatus] = useState<FriendStatus>("none");
+    const relationshipKey = viewer && selectedId ? `${viewer.id}:${selectedId}` : null;
+    const [friendStatuses, setFriendStatuses] = useState(() => new Map<string, FriendStatus>());
+    const [friendError, setFriendError] = useState<{ key: string; message: string } | null>(null);
+    const pendingFriendUpdates = useRef(new Set<string>());
+    const statusRead = useRef<AbortController | null>(null);
+    const friendStatus = relationshipKey ? friendStatuses.get(relationshipKey) : undefined;
+
+    const updateFriendStatus = useCallback((key: string, status: FriendStatus) => {
+        setFriendStatuses((current) => new Map(current).set(key, status));
+    }, []);
 
     // Whenever the selected person changes, load your status with them
     useEffect(() => {
-        if (!selectedId) return;
-        let cancelled = false;
+        if (!relationshipKey || !selectedId || pendingFriendUpdates.current.has(relationshipKey)) return;
+        const read = new AbortController();
+        statusRead.current = read;
         getFriendStatus(selectedId).then((status) => {
-            if (!cancelled) setFriendStatus(status);
+            if (!read.signal.aborted) updateFriendStatus(relationshipKey, status);
+        }, () => {
+            if (!read.signal.aborted) {
+                setFriendError({ key: relationshipKey, message: "Couldn't load the friendship status." });
+            }
         });
-        return () => {
-            cancelled = true;
-        };
-    }, [selectedId]);
+        return () => read.abort();
+    }, [relationshipKey, selectedId, updateFriendStatus]);
 
-
-
-
-    // Add (send a request) or Accept (their request)
     async function handleAdd() {
-        if (!selectedId) return;
-        const result = friendStatus === "incoming"
-            ? await acceptFriendRequest(selectedId)
-            : await sendFriendRequest(selectedId);
-        if (result.error) {
-            alert(result.error);
+        if (!selectedId || !relationshipKey || pendingFriendUpdates.current.has(relationshipKey)) return;
+        if (friendStatus !== "none" && friendStatus !== "incoming") return;
+
+        const optimisticStatus = friendStatus === "incoming" ? "friends" : "requested";
+        pendingFriendUpdates.current.add(relationshipKey);
+        statusRead.current?.abort();
+        setFriendError(null);
+        updateFriendStatus(relationshipKey, optimisticStatus);
+
+        try {
+            const result = friendStatus === "incoming"
+                ? await acceptFriendRequest(selectedId)
+                : await sendFriendRequest(selectedId);
+            if (result.error) throw new Error(result.error);
+        } catch (error) {
+            updateFriendStatus(relationshipKey, friendStatus);
+            setFriendError({
+                key: relationshipKey,
+                message: error instanceof Error ? error.message : "Couldn't update the friendship. Please try again.",
+            });
+            pendingFriendUpdates.current.delete(relationshipKey);
             return;
         }
-        setFriendStatus(await getFriendStatus(selectedId)); // refresh the button
-        if (view === "friends") setReloadKey((key) => key + 1); // a new friend joins the list
+
+        invalidateInbox();
+        // Add can also accept a request that arrived after the initial lookup.
+        const confirmed = await getFriendStatus(selectedId).catch(() => optimisticStatus);
+        updateFriendStatus(relationshipKey, confirmed);
+        pendingFriendUpdates.current.delete(relationshipKey);
+        if (confirmed === "friends") setReloadKey((key) => key + 1);
     }
 
 
@@ -161,18 +193,19 @@ export default function Discovery() {
     })), [visibleMatches]);
     return (
         <div className="flex h-dvh w-full flex-col overflow-hidden bg-background px-4 py-3 sm:px-8 lg:px-[3.25vw] lg:pb-[calc(14*var(--frame-unit))] lg:pt-[calc(11*var(--frame-unit))] lg:[--frame-unit:min(0.069444vw,0.097656dvh)]">
-            <NavBar name={me?.full_name ?? ""} avatarUrl={me?.avatar_url ?? null}
+            <NavBar name={viewer?.name ?? ""} avatarUrl={viewer?.avatarUrl}
                 center={<DiscoverySearch filter={filter} count={shown.length} onChange={changeFilter} />}
             />
 
             <div className="mx-auto mt-3 grid min-h-0 w-full flex-1 grid-rows-[minmax(0,1.2fr)_minmax(0,1fr)] gap-3 lg:mt-[calc(17*var(--frame-unit))] lg:max-w-[calc(1220px+12*var(--frame-unit))] lg:grid-cols-[minmax(0,70fr)_minmax(0,52fr)] lg:grid-rows-[minmax(0,1fr)] lg:gap-[calc(12*var(--frame-unit))]">
                 <BannerCalendar
                     name={selected?.full_name ?? null}
-                    avatarUrl={selected?.avatar_url ?? null}
+                    avatarUrl={selected?.avatar_url}
                     bannerUrl={selected?.banner_url ?? null}
+                    loading={loading}
                     events={sectionsToEvents(schedule?.studentId === selectedId ? schedule.sections : [])}
                     friendStatus={friendStatus}
-                    onAdd={handleAdd}
+                    onAdd={friendStatus === undefined ? undefined : handleAdd}
                     onClubsClick={() => setClubsOpen(true)}
                 />
                 <DiscoveryCircle
@@ -194,6 +227,11 @@ export default function Discovery() {
                 clubs={clubsLoading ? [] : clubs?.names ?? []}
                 loading={clubsLoading}
             />
+            {friendError && friendError.key === relationshipKey && (
+                <p role="alert" className="fixed inset-x-4 bottom-4 z-50 mx-auto w-fit max-w-[calc(100%-2rem)] rounded-xl border border-field-border bg-control-dark px-4 py-3 text-sm text-foreground">
+                    {friendError.message}
+                </p>
+            )}
         </div>
     );
 }
