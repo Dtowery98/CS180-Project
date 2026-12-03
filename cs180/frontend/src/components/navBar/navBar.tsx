@@ -10,7 +10,9 @@ import Logo from "@/components/logo";
 import SearchBar from "@/components/ui/searchBar";
 import LogoutButton from "@/components/logoutButton";
 import FriendList from "@/components/friendList/friendList";
+import ProfileEditor from "@/components/profilePage/profileEditor";
 import ProfileAvatar from "@/components/viewerData/profileAvatar";
+import { useViewerData } from "@/components/viewerData/viewerData";
 
 type NavBarProps = {
   name: string;
@@ -22,7 +24,12 @@ type NavBarProps = {
 };
 
 export default function NavBar({ name, avatarUrl, onSearch, onQueryChange, center, actions }: NavBarProps) {
+  const { viewer } = useViewerData();
   const [inboxOpen, setInboxOpen] = useState(false);
+  const [profileFor, setProfileFor] = useState<string | null>(null);
+  const [localName, setLocalName] = useState<{ viewerId: string; value: string } | null>(null);
+  const displayName = localName && localName.viewerId === viewer?.id ? localName.value : name;
+  const profileOpen = Boolean(viewer && profileFor === viewer.id);
 
   return (
     <>
@@ -60,16 +67,24 @@ export default function NavBar({ name, avatarUrl, onSearch, onQueryChange, cente
               >
                 <Inbox className="size-5" aria-hidden="true" />
               </button>
-              <Link
-                href="/profile"
-                aria-label={name || "My profile"}
-                className="inline-flex items-center gap-2.5 rounded-full border border-white/10 bg-white/5 py-1.5 pl-1.5 pr-3.5 shadow-[0_8px_24px_-8px_rgba(0,0,0,0.40)]"
+              <button
+                type="button"
+                aria-label="Edit profile"
+                aria-haspopup="dialog"
+                aria-expanded={profileOpen}
+                title="Edit profile"
+                disabled={!viewer}
+                onClick={(event) => {
+                  event.currentTarget.focus();
+                  setProfileFor(viewer?.id ?? null);
+                }}
+                className="inline-flex cursor-pointer items-center gap-2.5 rounded-full border border-white/10 bg-white/5 py-1.5 pl-1.5 pr-3.5 shadow-[0_8px_24px_-8px_rgba(0,0,0,0.40)] disabled:cursor-default"
               >
                 <ProfileAvatar url={avatarUrl} className="size-9 shrink-0 sm:size-11" />
                 <span className="whitespace-nowrap text-sm font-medium leading-none text-foreground sm:text-base">
-                  {name || <span aria-hidden="true" className="block h-3 w-16 rounded bg-white/10" />}
+                  {displayName || <span aria-hidden="true" className="block h-3 w-16 rounded bg-white/10" />}
                 </span>
-              </Link>
+              </button>
               <LogoutButton />
             </>
           )}
@@ -77,6 +92,15 @@ export default function NavBar({ name, avatarUrl, onSearch, onQueryChange, cente
       </header>
 
       {inboxOpen && <FriendList onClose={() => setInboxOpen(false)} />}
+      {profileOpen && viewer && (
+        <ProfileEditor
+          key={viewer.id}
+          viewer={viewer}
+          name={displayName}
+          onSaveName={(value) => setLocalName({ viewerId: viewer.id, value })}
+          onClose={() => setProfileFor(null)}
+        />
+      )}
     </>
   );
 }

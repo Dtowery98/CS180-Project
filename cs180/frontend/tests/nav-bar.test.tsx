@@ -18,12 +18,13 @@ function render(component: ReactElement) {
   return renderComponent(component, { wrapper: ViewerDataProvider });
 }
 
-test("shows your photo and name as a link to your profile", () => {
+test("shows your photo and name on the Edit profile button", () => {
   render(<NavBar name="Alex Smith" avatarUrl="/alex.png" />);
 
-  const profileLink = screen.getByRole("link", { name: "Alex Smith" });
-  expect(profileLink).toHaveAttribute("href", "/profile");
-  expect(profileLink.querySelector("img")).toHaveAttribute("src", "/alex.png");
+  const profileButton = screen.getByRole("button", { name: "Edit profile" });
+  expect(profileButton).toHaveAttribute("aria-haspopup", "dialog");
+  expect(profileButton).toHaveTextContent("Alex Smith");
+  expect(profileButton.querySelector("img")).toHaveAttribute("src", "/alex.png");
   expect(screen.getByRole("link", { name: "Go to discovery" })).toHaveAttribute("href", "/discovery");
   expect(screen.getByRole("button", { name: "Log out" })).toBeInTheDocument();
 });
@@ -31,16 +32,16 @@ test("shows your photo and name as a link to your profile", () => {
 test("falls back to placeholder art when you have no photo", () => {
   render(<NavBar name="Alex Smith" avatarUrl={null} />);
 
-  const photo = screen.getByRole("link", { name: "Alex Smith" }).querySelector("img");
+  const photo = screen.getByRole("button", { name: "Edit profile" }).querySelector("img");
   expect(photo).toHaveAttribute("src", "/Circular-visual-01.svg");
 });
 
 test("reserves avatar space without showing default art while the profile or photo loads", () => {
   const { rerender } = render(<NavBar name="" avatarUrl={undefined} />);
-  expect(screen.getByRole("link", { name: "My profile" }).querySelector("img")).toBeNull();
+  expect(screen.getByRole("button", { name: "Edit profile" }).querySelector("img")).toBeNull();
 
   rerender(<NavBar name="Alex Smith" avatarUrl="/alex.png" />);
-  const profile = screen.getByRole("link", { name: "Alex Smith" });
+  const profile = screen.getByRole("button", { name: "Edit profile" });
   const photo = profile.querySelector("img")!;
   expect(photo).toHaveAttribute("src", "/alex.png");
   expect(profile.querySelector('[src="/Circular-visual-01.svg"]')).toBeNull();
@@ -86,7 +87,7 @@ test("pages can replace the search bar and the right-side buttons", () => {
   expect(screen.getByRole("button", { name: "Save changes" })).toBeInTheDocument();
   expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Inbox: friends and requests" })).not.toBeInTheDocument();
-  expect(screen.queryByRole("link", { name: "Alex Smith" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Edit profile" })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Log out" })).not.toBeInTheDocument();
 });
 

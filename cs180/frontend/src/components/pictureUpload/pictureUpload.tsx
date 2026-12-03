@@ -181,10 +181,11 @@ function CropDialog({ kind, editing, onChoose, onApply, onDismiss }: {
   );
 }
 
-export default function PictureUpload({ kind, disabled, onApply }: {
+export default function PictureUpload({ kind, disabled, onApply, overImage = false }: {
   kind: ImageKind;
   disabled: boolean;
   onApply?: (blob: Blob) => void;
+  overImage?: boolean;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -193,7 +194,12 @@ export default function PictureUpload({ kind, disabled, onApply }: {
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState("");
   const isPhoto = kind === "photo";
-  const Icon = applied ? Pencil : Plus;
+  const Icon = applied || overImage ? Pencil : Plus;
+  const triggerSize = overImage
+    ? "absolute inset-0 z-10 size-full"
+    : isPhoto
+      ? "absolute top-2 left-2 z-10 size-12 rounded-full bg-[#2100db] ring-1 ring-white/30 sm:top-3 sm:left-3 sm:size-20"
+      : "relative block aspect-[3/1] max-h-[25dvh] w-full shrink-0 rounded-t-2xl";
 
   useEffect(() => {
     const url = editing?.url;
@@ -230,7 +236,7 @@ export default function PictureUpload({ kind, disabled, onApply }: {
       <button
         ref={trigger}
         type="button"
-        aria-label={`${applied ? "Edit" : "Upload"} ${kind}`}
+        aria-label={`${applied || overImage ? "Edit" : "Upload"} ${kind}`}
         disabled={disabled}
         onClick={() => {
           if (applied) selectFile(applied.file, applied.settings);
@@ -243,12 +249,12 @@ export default function PictureUpload({ kind, disabled, onApply }: {
           setDragging(false);
           if (!disabled) selectFile(event.dataTransfer.files[0]);
         }}
-        className={`group cursor-pointer overflow-hidden focus-visible:outline-2 focus-visible:outline-offset-2 ${isPhoto ? "absolute top-2 left-2 z-10 size-12 rounded-full bg-[#2100db] ring-1 ring-white/30 sm:top-3 sm:left-3 sm:size-20" : "relative block aspect-[3/1] max-h-[25dvh] w-full shrink-0 rounded-t-2xl"} ${dragging ? "ring-2 ring-white" : ""}`}
+        className={`group cursor-pointer overflow-hidden focus-visible:outline-2 focus-visible:-outline-offset-2 ${triggerSize} ${dragging ? "ring-2 ring-white" : ""}`}
       >
-        <span aria-hidden="true" className="pointer-events-none absolute inset-0 grid place-items-center bg-cover bg-center bg-no-repeat transition-[filter] group-hover:blur-sm group-focus-visible:blur-sm"
+        {(!overImage || applied) && <span aria-hidden="true" className="pointer-events-none absolute inset-0 grid place-items-center bg-cover bg-center bg-no-repeat transition-[filter] group-hover:blur-sm group-focus-visible:blur-sm"
           style={isPhoto ? undefined : { backgroundImage: `url("${applied?.url ?? "/onboarding/profile/banner-base.svg"}")` }}>
           {isPhoto && (applied ? (
-            <Image src={applied.url} alt="" fill unoptimized />
+            <Image src={applied.url} alt="" fill unoptimized className="object-cover" />
           ) : (
             <>
               <Image src="/onboarding/profile/avatar-base.svg" alt="" fill />
@@ -258,12 +264,12 @@ export default function PictureUpload({ kind, disabled, onApply }: {
           {!isPhoto && !applied && (
             <span className="absolute top-0 left-[47.5%] aspect-[312/344] w-[min(36.75%,27.56dvh)] -translate-x-1/2 bg-[url(/onboarding/profile/banner-symbol.svg)] bg-contain bg-no-repeat [mask-image:url(/onboarding/profile/banner-mask.svg)] [mask-size:100%_100%]" />
           )}
-        </span>
-        <span aria-hidden="true" className="pointer-events-none absolute inset-0 grid place-items-center transition-opacity [@media(hover:hover)]:opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100">
+        </span>}
+        <span aria-hidden="true" className={`pointer-events-none absolute grid place-items-center transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 ${overImage && !isPhoto ? "right-3 top-3 size-10 rounded-full bg-black/65 [@media(hover:hover)]:opacity-70" : "inset-0 [@media(hover:hover)]:opacity-0"} ${overImage && isPhoto ? "bg-black/35" : ""}`}>
           <Icon className="size-6 text-white" />
         </span>
       </button>
-      {error && <p role="alert" className="px-3 py-2 text-sm text-red-400">{error}</p>}
+      {error && <p role="alert" className={`px-3 py-2 text-sm ${overImage ? "absolute inset-x-0 bottom-0 z-20 bg-black/80 text-red-300" : "text-red-400"}`}>{error}</p>}
       {editing && (
         <CropDialog key={editing.url} kind={kind} editing={editing} onChoose={selectFile}
           onDismiss={finishEditing}

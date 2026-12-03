@@ -4,23 +4,25 @@ import { createAuthProvider, createDatabase } from "@/services/providers";
 import type { ClubOption } from "@/services/types";
 
 // All clubs for the picker
-export async function getClubOptions(): Promise<ClubOption[]> {
+export async function getClubOptions(requireLoaded = false): Promise<ClubOption[]> {
     try {
         return await createDatabase().getClubOptions();
     } catch (error) {
         console.error("getClubOptions error:", error);
+        if (requireLoaded) throw new Error("Couldn't load club options.");
         return [];
     }
 }
 
 // The logged-in student's saved clubs
-export async function getMyClubIds(): Promise<number[]> {
+export async function getMyClubIds(requireLoaded = false): Promise<number[]> {
     const user = await createAuthProvider().getCurrentUser();
     if (!user) return [];
     try {
         return await createDatabase().getMyClubIds(user.id);
     } catch (error) {
         console.error("getMyClubIds error:", error);
+        if (requireLoaded) throw new Error("Couldn't load your clubs.");
         return [];
     }
 }

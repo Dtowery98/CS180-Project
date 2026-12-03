@@ -12,7 +12,7 @@ const pageBg = "var(--background)";
 export default function ConnectionsStep() {
   const router = useRouter();
   const next = () => router.push("/onboarding/step5");
-  const { values, setField, save, saving, error } = useConnectionsForm(next);
+  const { values, setField, save, saving, loading, error } = useConnectionsForm(next);
 
   return (
     <main className="relative flex h-dvh w-full flex-col overflow-clip bg-background px-4 py-[clamp(8px,2dvh,20px)] sm:px-8">
@@ -75,6 +75,7 @@ export default function ConnectionsStep() {
                 )}
                 <input
                   type={type}
+                  disabled={loading || saving}
                   value={values[id]}
                   onChange={(e) => setField(id, e.target.value)}
                   aria-describedby={id === "discord" ? "step4-discord-help" : undefined}
@@ -92,7 +93,7 @@ export default function ConnectionsStep() {
           <Button
             text={saving ? "Saving..." : "Save & continue"}
             onClick={save}
-            disabled={saving}
+            disabled={loading || saving}
             className="grid h-[clamp(40px,7dvh,56px)] w-full max-w-md place-items-center rounded-full border border-[#d4d4d4] bg-[#f5f5f5] text-xl font-medium text-[#121212]"
           />
           <button type="button" onClick={next} className="text-[#9ca3af] underline-offset-4 hover:underline">

@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { useState } from "react";
-import ProfileSchedule from "@/components/profilePage/profileScheduler";
-import { addSection, removeSection } from "@/app/onboarding/step2/actions";
+import ProfileEditor from "@/components/profilePage/profileEditor";
+import { ViewerDataProvider } from "@/components/viewerData/viewerData";
+import { addSection, getMySections, removeSection } from "@/app/onboarding/step2/actions";
 import type { SectionResult } from "@/services/types";
 
 type ClassSearchProps = {
@@ -11,7 +11,7 @@ type ClassSearchProps = {
   onRemove: (section: SectionResult) => Promise<void>;
 };
 
-jest.mock("../src/app/onboarding/step2/actions", () => ({ addSection: jest.fn(), removeSection: jest.fn() }));
+jest.mock("../src/app/onboarding/step2/actions", () => ({ addSection: jest.fn(), getMySections: jest.fn(), removeSection: jest.fn() }));
 // The calendar has its own tests; list the class titles it's asked to draw.
 jest.mock("../src/components/ui/calendar", () => ({
   __esModule: true,
@@ -43,50 +43,56 @@ const cs100 = section("CS 100", "1001");
 const cs100Lab = section("CS 100", "1002", "Laboratory");
 const math10 = section("MATH 10", "2001");
 
-// Holds the saved sections the way the profile page does.
-function EditableSchedule({ initial }: { initial: SectionResult[] }) {
-  const [sections, setSections] = useState(initial);
-  return <ProfileSchedule sections={sections} editing onSectionsChange={(update) => setSections(update)} />;
+function renderEditor(initial: SectionResult[]) {
+  jest.mocked(getMySections).mockResolvedValue(initial);
+  render(
+    <ViewerDataProvider>
+      <ProfileEditor viewer={{ id: "user-1", name: "Alex Smith" }} name="Alex Smith" onSaveName={jest.fn()} onClose={jest.fn()} />
+    </ViewerDataProvider>,
+  );
 }
 
-// Class titles on the profile's own calendar (the first one on the page).
 function calendarClasses() {
   const calendar = screen.getAllByRole("list", { name: "Calendar" })[0];
   return [...calendar.querySelectorAll("li")].map((item) => item.textContent);
 }
 
-function openEditor() {
+async function openEditor(initial: SectionResult[]) {
+  renderEditor(initial);
   fireEvent.click(screen.getByRole("button", { name: "Edit your classes" }));
   expect(screen.getByRole("dialog", { name: "Edit your classes" })).toBeInTheDocument();
+  await screen.findByRole("region", { name: "Class search" });
   return mockClassSearch.props!;
 }
 
 beforeEach(() => {
+  Object.defineProperties(HTMLDialogElement.prototype, {
+    showModal: { configurable: true, value(this: HTMLDialogElement) { this.setAttribute("open", ""); } },
+    close: { configurable: true, value(this: HTMLDialogElement) { this.removeAttribute("open"); } },
+  });
   mockClassSearch.props = null;
   jest.mocked(addSection).mockResolvedValue({});
   jest.mocked(removeSection).mockResolvedValue({ removedCrns: [] });
 });
 
-test("shows your saved classes on the calendar", () => {
-  render(<ProfileSchedule sections={[cs100, math10]} editing={false} onSectionsChange={jest.fn()} />);
+test("shows your saved classes on the calendar", async () => {
+  renderEditor([cs100, math10]);
+  await screen.findByText("CS 100 Lecture 001");
 
   expect(calendarClasses()).toEqual(["CS 100 Lecture 001", "MATH 10 Lecture 001"]);
-  expect(screen.queryByRole("button", { name: "Edit your classes" })).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Edit your classes" })).toBeInTheDocument();
 });
 
-test("in edit mode the pen opens class search over a copy of your calendar", () => {
-  render(<EditableSchedule initial={[cs100]} />);
-
-  const search = openEditor();
+test("the pen opens class search with the current calendar", async () => {
+  const search = await openEditor([cs100]);
 
   expect(search.saved).toEqual([cs100]);
   expect(search.busy).toBe(false);
-  expect(screen.getAllByRole("list", { name: "Calendar" })).toHaveLength(2);
+  expect(calendarClasses()).toEqual(["CS 100 Lecture 001"]);
 });
 
 test("adding a class saves it right away and puts it on the calendar", async () => {
-  render(<EditableSchedule initial={[cs100]} />);
-  const search = openEditor();
+  const search = await openEditor([cs100]);
 
   let added: boolean | undefined;
   await act(async () => {
@@ -96,11 +102,12 @@ test("adding a class saves it right away and puts it on the calendar", async () 
   expect(added).toBe(true);
   expect(addSection).toHaveBeenCalledWith("202640", "2001");
   expect(calendarClasses()).toEqual(["CS 100 Lecture 001", "MATH 10 Lecture 001"]);
+  fireEvent.click(screen.getByRole("button", { name: "Back to profile" }));
+  expect(calendarClasses()).toEqual(["CS 100 Lecture 001", "MATH 10 Lecture 001"]);
 });
 
 test("classes you already have are skipped", async () => {
-  render(<EditableSchedule initial={[cs100]} />);
-  const search = openEditor();
+  const search = await openEditor([cs100]);
 
   await act(async () => {
     await search.onAdd([cs100, cs100Lab]);
@@ -113,8 +120,7 @@ test("classes you already have are skipped", async () => {
 
 test("a rejected add shows the error and leaves the calendar alone", async () => {
   jest.mocked(addSection).mockResolvedValue({ error: "That class is full." });
-  render(<EditableSchedule initial={[cs100]} />);
-  const search = openEditor();
+  const search = await openEditor([cs100]);
 
   let added: boolean | undefined;
   await act(async () => {
@@ -128,8 +134,7 @@ test("a rejected add shows the error and leaves the calendar alone", async () =>
 
 test("a crashed add shows a general error", async () => {
   jest.mocked(addSection).mockRejectedValue(new Error("Supabase is down"));
-  render(<EditableSchedule initial={[]} />);
-  const search = openEditor();
+  const search = await openEditor([]);
 
   let added: boolean | undefined;
   await act(async () => {
@@ -143,8 +148,7 @@ test("a crashed add shows a general error", async () => {
 test("class search is told it's busy while a save is running", async () => {
   let finish: (value: { error?: string }) => void = () => {};
   jest.mocked(addSection).mockReturnValue(new Promise((resolve) => { finish = resolve; }));
-  render(<EditableSchedule initial={[]} />);
-  const search = openEditor();
+  const search = await openEditor([]);
 
   let pending: Promise<boolean>;
   act(() => {
@@ -163,8 +167,7 @@ test("class search is told it's busy while a save is running", async () => {
 
 test("removing a class also drops the linked sections the server removed", async () => {
   jest.mocked(removeSection).mockResolvedValue({ removedCrns: ["1001", "1002"] });
-  render(<EditableSchedule initial={[cs100, cs100Lab, math10]} />);
-  const search = openEditor();
+  const search = await openEditor([cs100, cs100Lab, math10]);
 
   await act(async () => {
     await search.onRemove(cs100);
@@ -176,8 +179,7 @@ test("removing a class also drops the linked sections the server removed", async
 
 test("a rejected remove shows the error and keeps the class", async () => {
   jest.mocked(removeSection).mockResolvedValue({ error: "Please log in first." });
-  render(<EditableSchedule initial={[cs100]} />);
-  const search = openEditor();
+  const search = await openEditor([cs100]);
 
   await act(async () => {
     await search.onRemove(cs100);
@@ -187,11 +189,10 @@ test("a rejected remove shows the error and keeps the class", async () => {
   expect(calendarClasses()).toEqual(["CS 100 Lecture 001"]);
 });
 
-test("Close shuts the class editor", () => {
-  render(<EditableSchedule initial={[]} />);
-  openEditor();
+test("Back returns to the profile from the class editor", async () => {
+  await openEditor([]);
+  fireEvent.click(screen.getByRole("button", { name: "Back to profile" }));
 
-  fireEvent.click(screen.getByRole("button", { name: "Close" }));
-
-  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(screen.getByRole("dialog", { name: "Edit profile" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Edit your classes" })).toHaveFocus();
 });

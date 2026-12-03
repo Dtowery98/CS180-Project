@@ -22,7 +22,7 @@ const Button = ({ text, href, onClick, className = "", type = "button", disabled
 
   // Otherwise, act like your original button
   return (
-    <button type={type} onClick={onClick} className={`cursor-pointer ${className}`}>
+    <button type={type} onClick={onClick} disabled={disabled} className={`cursor-pointer ${className}`}>
       {text}
     </button>
   );
