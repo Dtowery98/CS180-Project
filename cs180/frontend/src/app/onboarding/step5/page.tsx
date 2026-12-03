@@ -4,7 +4,7 @@ import { ProfileVisibilityForm } from "@/components/profile-visibility/profile-v
 export default function ProfileSwitch() {
     return (
         <main className="flex h-dvh w-full flex-col overflow-hidden bg-background px-4 pb-[clamp(12px,3dvh,28px)] text-foreground sm:px-6 [&_ol]:max-w-[552px]">
-            <div className="h-16 w-full shrink-0 sm:h-[clamp(48px,8dvh,64px)]">
+            <div className="w-full shrink-0 pt-4 pb-4">
                 <OnboardingNavbar currentStep={5} totalSteps={5} />
             </div>
 

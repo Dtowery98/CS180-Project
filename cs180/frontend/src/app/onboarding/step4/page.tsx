@@ -7,7 +7,7 @@ import Button from "@/components/ui/button";
 import { connectionFields, useConnectionsForm } from "@/components/connections/addConnection";
 
 const artwork = "/connections";
-const pageBg = "#050505";
+const pageBg = "var(--background)";
 
 export default function ConnectionsStep() {
   const router = useRouter();
@@ -15,9 +15,9 @@ export default function ConnectionsStep() {
   const { values, setField, save, saving, error } = useConnectionsForm(next);
 
   return (
-    <main className="relative flex min-h-dvh w-full flex-col overflow-clip bg-[#050505] p-4 sm:px-8 sm:py-5">
+    <main className="relative flex h-dvh w-full flex-col overflow-clip bg-background px-4 py-[clamp(8px,2dvh,20px)] sm:px-8">
       {/* Decorative background (sits behind everything, ignores clicks) */}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 overflow-clip">
         {/* Discord: peeking in from the top, centered */}
         <div className="absolute left-1/2 top-[-104px] h-[240.74px] w-[311px] -translate-x-1/2">
           <Image src={artwork + "/discord-edge.svg"} alt="" fill unoptimized />
@@ -51,26 +51,23 @@ export default function ConnectionsStep() {
       </div>
 
       {/* Content sits above the artwork */}
-      <div className="relative z-10 w-full shrink-0 sm:h-10">
+      <div className="relative z-10 w-full shrink-0 pb-[clamp(6px,1.5dvh,16px)]">
         <OnboardingNavbar currentStep={4} totalSteps={5} />
       </div>
 
-      <section className="relative z-10 mx-auto flex w-full max-w-2xl flex-1 flex-col py-8 sm:py-12">
-        <header>
-          <h1 className="text-3xl font-semibold text-[#fafafa] sm:text-5xl">Add your connections</h1>
-          <p className="mt-3 text-base text-[#9ca3af] sm:text-lg">
-            This is how your matches will reach you. You can change these anytime from your profile.
-          </p>
+      <section className="relative z-10 mx-auto flex min-h-0 w-full max-w-[520px] flex-1 flex-col">
+        <header className="mt-[clamp(4px,2dvh,20px)] text-center">
+          <h1 className="text-[clamp(1.5rem,4dvh,3rem)] font-semibold leading-tight text-[#fafafa]">Add your connections</h1>
         </header>
 
-        <div className="mt-10 flex flex-col gap-7">
+        <div className="mt-[clamp(12px,3.5dvh,32px)] grid gap-[clamp(0.375rem,1.4dvh,1rem)]">
           {connectionFields.map(({ id, label, placeholder, type, icon }) => (
             <label key={id} className="flex items-center gap-4 sm:gap-6">
-              <div className="relative size-10 shrink-0 sm:size-12">
+              <div className="relative size-[clamp(28px,6dvh,44px)] shrink-0">
                 <Image src={icon} alt="" fill unoptimized className="object-contain" />
               </div>
-              <div className="flex flex-1 flex-col">
-                <span className="text-lg font-medium text-[#9ca3af] sm:text-xl">{label}</span>
+              <div className="flex min-w-0 flex-1 flex-col">
+                <span className="text-sm font-medium leading-tight text-[#9ca3af] sm:text-base">{label}</span>
                 {id === "discord" && (
                   <span id="step4-discord-help" className="text-xs text-[#9ca3af] sm:text-[13px]">
                     *Creating a link (only works on mobile)
@@ -82,21 +79,21 @@ export default function ConnectionsStep() {
                   onChange={(e) => setField(id, e.target.value)}
                   aria-describedby={id === "discord" ? "step4-discord-help" : undefined}
                   placeholder={placeholder}
-                  className="mt-2 h-14 w-full rounded-xl border border-field-border bg-field px-5 text-[#fafafa] placeholder:text-[#9ca3af]"
+                  className="mt-1 h-[clamp(34px,6dvh,52px)] w-full rounded-xl border border-field-border bg-field px-5 text-[#fafafa] placeholder:text-[#9ca3af]"
                 />
               </div>
             </label>
           ))}
         </div>
 
-        {error && <p className="mt-6 text-center text-red-500">{error}</p>}
+        {error && <p className="mt-2 text-center text-sm text-red-500">{error}</p>}
 
-        <div className="mt-auto flex flex-col items-center gap-3 pt-10">
+        <div className="mt-auto flex shrink-0 flex-col items-center gap-1 pt-2">
           <Button
             text={saving ? "Saving..." : "Save & continue"}
             onClick={save}
             disabled={saving}
-            className="grid h-16 w-full max-w-md place-items-center rounded-full border border-[#d4d4d4] bg-[#f5f5f5] text-xl font-medium text-[#121212]"
+            className="grid h-[clamp(40px,7dvh,56px)] w-full max-w-md place-items-center rounded-full border border-[#d4d4d4] bg-[#f5f5f5] text-xl font-medium text-[#121212]"
           />
           <button type="button" onClick={next} className="text-[#9ca3af] underline-offset-4 hover:underline">
             Skip for now

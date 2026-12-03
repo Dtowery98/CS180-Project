@@ -21,7 +21,7 @@ export function ProfileOptionCard({ profile, selected, activation, isSaving, onS
 
     return (
         <motion.label
-            className="relative block w-full max-w-[326px] cursor-pointer"
+            className="relative block w-full max-w-[min(326px,45dvh)] cursor-pointer"
             onHoverStart={() => !isSaving && setHovered(true)}
             onHoverEnd={() => setHovered(false)}
             onFocus={() => setFocused(true)}
@@ -37,7 +37,7 @@ export function ProfileOptionCard({ profile, selected, activation, isSaving, onS
                 className="peer sr-only"
                 aria-describedby={`${profile.value}-description`}
             />
-            <div className="flex h-full flex-col items-center rounded-[24px] border border-white/12 bg-field pb-[clamp(10px,4.3dvh,32px)] transition-colors duration-300 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-[6px] peer-focus-visible:outline-white hover:bg-field-border sm:rounded-[32px] motion-reduce:transition-none">
+            <div className="flex h-full flex-col items-center rounded-[24px] border border-white/12 bg-field pb-[clamp(8px,2dvh,20px)] transition-colors duration-300 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-[6px] peer-focus-visible:outline-white hover:bg-field-border sm:rounded-[32px] motion-reduce:transition-none">
                 <motion.div
                     aria-hidden="true"
                     initial={false}
