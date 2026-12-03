@@ -1,7 +1,10 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import DiscoveryClient from "@/app/discovery/discoveryClient";
+import { getStudentIdsFor } from "@/app/discovery/actions";
 import { acceptFriendRequest, getFriendStatus, sendFriendRequest } from "@/app/friends/actions";
 import { getFreeTimeMatches } from "@/app/matches/actions";
+import { searchSections } from "@/app/onboarding/step2/actions";
+import { getClubOptions } from "@/app/onboarding/step3/actions";
 import { useInboxData } from "@/components/viewerData/viewerData";
 import type { CircleView } from "@/components/discovery/discoveryCircle";
 
@@ -15,8 +18,9 @@ jest.mock("../src/app/matches/actions", () => ({
     getStudentClubs: jest.fn(async () => []),
 }));
 jest.mock("../src/app/discovery/actions", () => ({ getStudentIdsFor: jest.fn() }));
-jest.mock("../src/components/navBar/navBar", () => () => null);
-jest.mock("../src/components/discovery/discoverySearch", () => () => null);
+jest.mock("../src/app/onboarding/step2/actions", () => ({ searchSections: jest.fn() }));
+jest.mock("../src/app/onboarding/step3/actions", () => ({ getClubOptions: jest.fn() }));
+jest.mock("../src/components/navBar/navBar", () => ({ center }: { center: React.ReactNode }) => center);
 jest.mock("../src/components/discovery/clubsModal", () => () => null);
 jest.mock("../src/components/ui/calendar", () => () => null);
 jest.mock("../src/components/discovery/discoveryCircle", () => ({
@@ -51,10 +55,33 @@ beforeEach(() => {
     global.fetch = mockFetch;
     mockFetch.mockReset().mockResolvedValue(emptySchedule);
     jest.mocked(getFriendStatus).mockReset().mockResolvedValue("none");
+    jest.mocked(getClubOptions).mockResolvedValue([]);
     jest.mocked(useInboxData).mockReturnValue({ inbox: null, inboxError: null });
 });
 
 afterEach(() => { global.fetch = originalFetch; });
+
+test("searches Discover students by partial name after @ and clears the selected filter", async () => {
+    const namedMatches = initialMatches.map((match, index) => ({
+        ...match, full_name: ["Alex Rivera", "Alice Nguyen", "Jordan Lee"][index],
+    }));
+    render(<DiscoveryClient initialMatches={namedMatches} />);
+    const search = screen.getByRole("searchbox");
+    fireEvent.change(search, { target: { value: "@" } });
+    expect(screen.getByText("Type a name to search")).toBeVisible();
+    fireEvent.change(search, { target: { value: "@missing" } });
+    expect(screen.getByText("No people found")).toBeVisible();
+    fireEvent.change(search, { target: { value: "@ALI" } });
+    fireEvent.click(screen.getByRole("button", { name: "Alice Nguyen" }));
+    const visible = screen.getByLabelText("Visible matches");
+    expect(visible).toHaveTextContent(/^Alice Nguyen: 0$/);
+    expect(getStudentIdsFor).not.toHaveBeenCalled();
+    expect(searchSections).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+    expect(visible).toHaveTextContent("Alex Rivera: 0, Alice Nguyen: 0, Jordan Lee: 0");
+    await screen.findByText("Alex Rivera");
+});
 
 test("switches between the server ranking and cached friends without fetching another ranking", async () => {
     const ranked = initialMatches.map((match) => match.id === "student-3" ? { ...match, sharedFreeHours: 4 } : match);

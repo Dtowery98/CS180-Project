@@ -9,9 +9,8 @@ import { getStudentClubs } from "@/app/matches/actions";
 import ClubsModal from "@/components/discovery/clubsModal";
 import { sendFriendRequest, acceptFriendRequest, getFriendStatus } from "@/app/friends/actions";
 import type { FriendStatus } from "@/services/types";
-import DiscoverySearch from "@/components/discovery/discoverySearch";
+import DiscoverySearch, { type DiscoverySelection } from "@/components/discovery/discoverySearch";
 import { getStudentIdsFor } from "./actions";
-import type { DiscoveryFilter } from "@/services/types";
 import { useInboxData, useViewerData } from "@/components/viewerData/viewerData";
 import { useDiscoveryPanel } from "@/components/discovery/useDiscoveryPanel";
 import { rankFriends } from "@/utils/rankFriends";
@@ -43,17 +42,17 @@ export default function DiscoveryClient({ initialMatches, forYouLimit }: { initi
         resetVisibleMatches();
     }
 
-    const [filter, setFilter] = useState<DiscoveryFilter | null>(null);
+    const [filter, setFilter] = useState<DiscoverySelection | null>(null);
     const [filterIds, setFilterIds] = useState<Set<string> | null | undefined>(null);
     const filterRequest = useRef(0);
     const discoveryCardRef = useRef<HTMLDivElement>(null);
 
-    async function changeFilter(next: DiscoveryFilter | null) {
+    async function changeFilter(next: DiscoverySelection | null) {
         const request = ++filterRequest.current;
         setFilter(next);
-        setFilterIds(next ? undefined : null);
+        setFilterIds(next?.kind === "person" ? new Set([next.id]) : next ? undefined : null);
         resetVisibleMatches();
-        if (!next) return;
+        if (!next || next.kind === "person") return;
 
         const ids = new Set(await getStudentIdsFor(next));
         if (request === filterRequest.current) setFilterIds(ids);
@@ -174,7 +173,7 @@ export default function DiscoveryClient({ initialMatches, forYouLimit }: { initi
     return (
         <div className="flex h-dvh w-full flex-col overflow-hidden bg-background px-4 py-3 sm:px-8 lg:px-[3.25vw] lg:pb-[calc(14*var(--frame-unit))] lg:pt-[calc(11*var(--frame-unit))] lg:[--frame-unit:min(0.069444vw,0.097656dvh)]">
             <NavBar name={viewer?.name ?? ""} avatarUrl={viewer?.avatarUrl} discoveryCardRef={discoveryCardRef}
-                center={<DiscoverySearch filter={filter} count={shown.length} onChange={changeFilter} />}
+                center={<DiscoverySearch filter={filter} count={shown.length} matches={matches ?? NO_MATCHES} onChange={changeFilter} />}
             />
 
             <div className="mx-auto mt-3 grid min-h-0 w-full flex-1 grid-rows-[minmax(0,1.2fr)_minmax(0,1fr)] gap-3 lg:mt-[calc(17*var(--frame-unit))] lg:max-w-[calc(1220px+12*var(--frame-unit))] lg:grid-cols-[minmax(0,70fr)_minmax(0,52fr)] lg:grid-rows-[minmax(0,1fr)] lg:gap-[calc(12*var(--frame-unit))]">
