@@ -126,7 +126,7 @@ export class SupabaseDatabase implements IDatabase {
 
         // 2. Their profiles and contacts, fetched at the same time
         const [profilesResult, contactsResult] = await Promise.all([
-            supabase.from("profiles").select("id, full_name, avatar_url").in("id", friendIds),
+            supabase.from("profiles").select("id, full_name, avatar_url, banner_url").in("id", friendIds),
             supabase.from("profile_contacts").select("id, instagram, discord, phone, snapchat").in("id", friendIds),
         ]);
         if (profilesResult.error) throw profilesResult.error;
@@ -138,6 +138,7 @@ export class SupabaseDatabase implements IDatabase {
                 id: p.id,
                 full_name: p.full_name,
                 avatar_url: p.avatar_url,
+                banner_url: p.banner_url,
                 contacts: c
                     ? { instagram: c.instagram, discord: c.discord, phone: c.phone, snapchat: c.snapchat }
                     : null,
@@ -302,30 +303,39 @@ export class SupabaseDatabase implements IDatabase {
 
         return data as Club[];
     }
-        async setAvatar(userId: string, image: Buffer): Promise<string> {
+          // Uploads a profile image to avatars/<userId>/<kind>.png and saves i ts address on the profile
+    private async uploadProfileImage(userId: string, image: Buffer, kind: "avatar" | "banner"): Promise<string> {
         const supabase = await createClient();
-        const path = `${userId}/avatar.png`;
+        const path = `${userId}/${kind}.png`;
 
-        // Uploads new avatar replacing a old one if there is one
+        // Upload picture and replacing the old one if there is one
         const { error: uploadError } = await supabase.storage
             .from("avatars")
             .upload(path, image, { contentType: "image/png", upsert: true });
         if (uploadError) throw uploadError;
 
-        //  gives each upload a new address so browsers don't show the old cached photo
+        // A new address per upload so browsers don't show the old cached image
         const { data } = supabase.storage.from("avatars").getPublicUrl(path);
-        const avatarUrl = `${data.publicUrl}?v=${Date.now()}`;
+        const url = `${data.publicUrl}?v=${Date.now()}`;
 
-        // reemember the address on the profile
+        // Remember the address on the profile avatar_url or banner_url
         const { error: updateError } = await supabase
             .from("profiles")
-            .update({ avatar_url: avatarUrl })
+            .update({ [`${kind}_url`]: url })
             .eq("id", userId);
         if (updateError) throw updateError;
 
-        return avatarUrl;
+        return url;
     }
-        // Every club's id + name, alphabetical (light enough to send to the browser)
+
+    async setAvatar(userId: string, image: Buffer): Promise<string> {
+        return this.uploadProfileImage(userId, image, "avatar");
+    }
+
+    async setBanner(userId: string, image: Buffer): Promise<string> {
+        return this.uploadProfileImage(userId, image, "banner");
+    }
+     // Every clubs id + name alphabetical
     async getClubOptions(): Promise<ClubOption[]> {
         const supabase = await createClient();
         const { data, error } = await supabase
@@ -333,7 +343,7 @@ export class SupabaseDatabase implements IDatabase {
             .select("id, name")
             .order("name");
         if (error) throw error;
-        // a few names in the data have stray spaces, e.g. " Free Enterprise..."
+        // a few names in the data have stray spaces
         return data.map(club => ({ id: club.id, name: club.name.trim() }));
     }
 
@@ -348,7 +358,7 @@ export class SupabaseDatabase implements IDatabase {
         return data.map(row => row.club_id);
     }
 
-    // Replace this student's clubs with exactly this list
+    // Replace this students clubs with exactly this list
     async setMyClubs(userId: string, clubIds: number[]): Promise<void> {
         const supabase = await createClient();
 

@@ -118,6 +118,7 @@ export default function Discovery() {
                                               <BannerCalendar
                     name={selected?.full_name ?? null}
                     avatarUrl={selected?.avatar_url ?? null}
+                    bannerUrl={selected?.banner_url ?? null}
                     events={sectionsToEvents(schedule)}
                     friendStatus={friendStatus}
                     onAdd={handleAdd}

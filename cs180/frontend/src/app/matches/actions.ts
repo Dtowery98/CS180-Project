@@ -11,15 +11,17 @@ export type Match = {
     id: string;
     full_name: string;
     avatar_url: string | null;      // NEW: their profile photo
+    banner_url: string | null; 
     sharedCourses: string[];        // NEW: classes you both take, e.g. ["CS 180", "MATH 9A"]
     sharedFreeHours: number;
     sharedFreeSlots: string[];
+    
 };
 
 // One row from the query below
 type Row = {
     student_id: string;
-    profiles: { full_name: string; avatar_url: string | null } | null;   // NEW: avatar_url
+       profiles: { full_name: string; avatar_url: string | null; banner_url: string | null } | null;
     sections: { course_code: string; meetings: ScheduleMeeting[] } | null;       // NEW: course_code
 };
 
@@ -74,6 +76,7 @@ export async function getFreeTimeMatches(): Promise<Match[]> {
                 sharedCourses,
                 sharedFreeHours: sharedFreeSlots.length,
                 sharedFreeSlots,
+                banner_url: entry.profile.banner_url ?? null,
             });
         }
 
@@ -89,7 +92,7 @@ export async function getFreeTimeMatches(): Promise<Match[]> {
         .from("student_sections")
         .select(`
             student_id,
-            profiles ( full_name, avatar_url ),
+            profiles ( full_name, avatar_url, banner_url ),
             sections ( course_code, meetings ( days, start_time, end_time ) )
         `);
 
@@ -102,6 +105,7 @@ export async function getFreeTimeMatches(): Promise<Match[]> {
     const students = new Map<string, {
         name: string;
         avatarUrl: string | null;
+        bannerUrl: string | null;
         meetings: ScheduleMeeting[];
         courses: Set<string>;                                   // NEW
     }>();
@@ -112,7 +116,7 @@ export async function getFreeTimeMatches(): Promise<Match[]> {
             .from("student_sections")
             .select(`
                 student_id,
-                profiles ( full_name, avatar_url ),
+                profiles ( full_name, avatar_url, banner_url ),
                 sections ( course_code, meetings ( days, start_time, end_time ) )
             `)
             .order("student_id")
@@ -130,6 +134,7 @@ export async function getFreeTimeMatches(): Promise<Match[]> {
             const entry = students.get(row.student_id) ?? {
                 name: row.profiles?.full_name ?? "Unknown",
                 avatarUrl: row.profiles?.avatar_url ?? null,
+                bannerUrl: row.profiles?.banner_url ?? null,
                 meetings: [],
                 courses: new Set<string>(),
             };
@@ -157,6 +162,7 @@ export async function getFreeTimeMatches(): Promise<Match[]> {
             id,
             full_name: other.name,
             avatar_url: other.avatarUrl,
+            banner_url: other.bannerUrl,
             sharedCourses,
             sharedFreeHours: shared.length,
             sharedFreeSlots: shared,

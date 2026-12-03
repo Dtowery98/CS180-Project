@@ -339,6 +339,14 @@ export class FakeDatabase implements IDatabase {
         return url;
     }
 
+        async setBanner(userId: string, image: Buffer): Promise<string> {
+        const profile = this.profiles.find(p => p.id === userId);
+        if (!profile) throw new Error("Profile not found");
+
+        const url = `fake://banners/${userId}.png`;
+        profile.banner_url = url;
+        return url;
+    }
 
     // -------------------------
     // SECTION SEARCH
@@ -572,6 +580,7 @@ export class FakeDatabase implements IDatabase {
                     id,
                     full_name: profile?.full_name ?? "Unknown",
                     avatar_url: profile?.avatar_url ?? null,
+                    banner_url: profile?.banner_url ?? null,
                     contacts: this.contacts.get(id) ?? null,
                 };
             });

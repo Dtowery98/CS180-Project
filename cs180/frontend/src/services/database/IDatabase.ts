@@ -21,6 +21,7 @@ export interface IDatabase {
     getAllProfiles(): Promise<Profile[]>;
     createProfile(profile: Profile): Promise<Profile>;
     setAvatar(userId: string, image: Buffer): Promise<string>;
+    setBanner(userId: string, image: Buffer): Promise<string>;
 
 
     //friends 
