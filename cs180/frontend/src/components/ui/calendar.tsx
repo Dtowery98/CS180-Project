@@ -5,6 +5,7 @@ import Image from "next/image";
 import Lenis from "lenis";
 import styles from "@/app/onboarding/step2/schedule.module.css";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { AnimatePresence, motion, useIsPresent, useReducedMotion } from "motion/react";
 
 // ---- Types ------------------------------------------------------------
 type Day = "Mon" | "Tue" | "Wed" | "Thu" | "Fri";
@@ -25,6 +26,8 @@ interface CalendarProps {
   extraEvents?: CalendarEvent[];// events passed in from outside
   fillHeight?: boolean;
   scheduleMode?: boolean;
+  eventLayerKey?: string | null;
+  eventLayerScope?: string;
 }
 
 // ---- Layout constants -------------------------------------------------
@@ -128,8 +131,44 @@ function CalendarEventBlock({ event, position, top, height }: {
   );
 }
 
+function renderDayEvents(events: CalendarEvent[], day: Day) {
+  return layoutDayEvents(events, day, ROW_HEIGHT, 4).map(({ event, position }) => (
+    <CalendarEventBlock
+      key={event.id}
+      event={event}
+      position={position}
+      top={(event.start - firstHour) * ROW_HEIGHT + 2}
+      height={Math.max(MIN_EVENT_HEIGHT, (event.end - event.start) * ROW_HEIGHT - 4)}
+    />
+  ));
+}
+
+function CalendarEventLayer({ events }: { events: CalendarEvent[] }) {
+  const present = useIsPresent();
+  const reduce = useReducedMotion();
+
+  return (
+    <motion.div
+      aria-hidden={!present || undefined}
+      inert={!present}
+      initial={reduce ? false : { opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: reduce ? 0 : 0.18 }}
+      className={`pointer-events-none absolute inset-0 grid grid-cols-[80px_repeat(5,1fr)] ${present ? "z-10 [&_[role=group]]:pointer-events-auto" : ""}`}
+    >
+      <div aria-hidden="true" />
+      {DAYS.map((day) => (
+        <div key={day} className="relative border-l border-transparent">
+          {renderDayEvents(events, day)}
+        </div>
+      ))}
+    </motion.div>
+  );
+}
+
 // ---- Component --------------------------------------------------------
-export default function Calendar({ initialEvents = [], extraEvents = [], fillHeight = false, scheduleMode = false }: CalendarProps) {
+export default function Calendar({ initialEvents = [], extraEvents = [], fillHeight = false, scheduleMode = false, eventLayerKey, eventLayerScope }: CalendarProps) {
   const [startingEvents] = useState(initialEvents);
   const scrollRef = useRef<HTMLDivElement>(null);
   const allEvents = [...startingEvents, ...extraEvents];
@@ -205,7 +244,7 @@ export default function Calendar({ initialEvents = [], extraEvents = [], fillHei
         className={`panel-scrollbar overflow-y-auto overscroll-y-contain ${fillHeight ? "min-h-0 flex-1" : ""}`}
         style={fillHeight ? undefined : { height: VISIBLE_ROWS * ROW_HEIGHT }}
       >
-        <div className="grid grid-cols-[80px_repeat(5,1fr)]">
+        <div className="relative grid grid-cols-[80px_repeat(5,1fr)]">
           {/* Column 1: time labels */}
           <div>
             {HOURS.map((h) => (
@@ -227,18 +266,14 @@ export default function Calendar({ initialEvents = [], extraEvents = [], fillHei
               ))}
 
               {/* Layer 2: events, positioned over the slots they cover */}
-              {layoutDayEvents(allEvents, day, ROW_HEIGHT, 4)
-                .map(({ event, position }) => (
-                  <CalendarEventBlock
-                    key={event.id}
-                    event={event}
-                    position={position}
-                    top={(event.start - firstHour) * ROW_HEIGHT + 2}
-                    height={Math.max(MIN_EVENT_HEIGHT, (event.end - event.start) * ROW_HEIGHT - 4)}
-                  />
-                ))}
+              {eventLayerKey === undefined && renderDayEvents(allEvents, day)}
             </div>
           ))}
+          {eventLayerKey !== undefined && (
+            <AnimatePresence key={eventLayerScope} initial={false}>
+              {eventLayerKey !== null && <CalendarEventLayer key={eventLayerKey} events={allEvents} />}
+            </AnimatePresence>
+          )}
         </div>
       </div>
     </div>

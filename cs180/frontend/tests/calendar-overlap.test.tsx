@@ -49,6 +49,19 @@ test("reuses lanes within a conflict and keeps each remove button available", ()
   expect(onRemove).toHaveBeenCalledTimes(1);
 });
 
+test("a Discovery event-layer swap keeps the grid and scroll position", () => {
+  const { rerender } = render(<Calendar fillHeight eventLayerKey="first" extraEvents={[event("Old class", 9, 10)]} />);
+  const heading = screen.getByText("Mon");
+  const scroller = block("Old class").closest(".panel-scrollbar")!;
+  scroller.scrollTop = 220;
+
+  rerender(<Calendar fillHeight eventLayerKey="second" extraEvents={[event("New class", 10, 11)]} />);
+  expect(screen.getByText("Mon")).toBe(heading);
+  expect(block("New class").closest(".panel-scrollbar")).toBe(scroller);
+  expect(scroller.scrollTop).toBe(220);
+  expect(screen.queryByRole("group", { name: "Old class" })).not.toBeInTheDocument();
+});
+
 test.each([true, false])("fits a room line in a 50-minute block and exposes it for shorter classes (schedule mode: %s)", async (scheduleMode) => {
   render(<Calendar scheduleMode={scheduleMode} extraEvents={[
     event("CS 175", 16, 16 + 50 / 60, { location: "UG Teaching Learning Facility 0403" }),

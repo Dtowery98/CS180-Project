@@ -33,6 +33,7 @@ type CircleProps = {
     people: CirclePerson[];
     selectedId: string | null;
     onSelect: (id: string) => void;
+    onHover?: (id: string | null) => void;
 };
 
 type Placement = {
@@ -73,7 +74,7 @@ type CirclePatternProps = CircleProps & {
     reducedMotion: boolean;
 };
 
-function CirclePattern({ people, selectedId, onSelect, reducedMotion }: CirclePatternProps) {
+function CirclePattern({ people, selectedId, onSelect, onHover, reducedMotion }: CirclePatternProps) {
     const [hoveredId, setHoveredId] = useState<string | null>(null);
     const [focusedId, setFocusedId] = useState<string | null>(null);
     const [movingPortraits, setMovingPortraits] = useState(0);
@@ -110,8 +111,14 @@ function CirclePattern({ people, selectedId, onSelect, reducedMotion }: CirclePa
                         onClick={() => {
                             if (person.id !== selectedId) onSelect(person.id);
                         }}
-                        onPointerEnter={() => setHoveredId(person.id)}
-                        onPointerLeave={() => setHoveredId(null)}
+                        onPointerEnter={(event) => {
+                            setHoveredId(person.id);
+                            if (event.pointerType === "mouse") onHover?.(person.id);
+                        }}
+                        onPointerLeave={() => {
+                            setHoveredId(null);
+                            onHover?.(null);
+                        }}
                         onFocus={(event) => {
                             if (event.currentTarget.matches(":focus-visible")) setFocusedId(person.id);
                         }}
@@ -153,7 +160,7 @@ type DiscoveryCircleProps = CircleProps & {
 };
 
 export default function DiscoveryCircle({
-    people, selectedId, onSelect, view = "forYou", onViewChange, feedVersion = 0, loading = false, onRevealMore,
+    people, selectedId, onSelect, onHover, view = "forYou", onViewChange, feedVersion = 0, loading = false, onRevealMore,
 }: DiscoveryCircleProps) {
     const reducedMotion = Boolean(useReducedMotion());
     const peopleById = new Map(people.map((person) => [person.id, person]));
@@ -268,6 +275,7 @@ export default function DiscoveryCircle({
                     setSelectedCopyId(isFinalGroup && repeatedIds.has(id) ? id : null);
                     if (id !== activeId) onSelect(id);
                 }}
+                onHover={onHover}
                 reducedMotion={reducedMotion}
             />
         );
