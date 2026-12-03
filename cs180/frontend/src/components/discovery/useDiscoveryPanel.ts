@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import type { Match } from "@/app/matches/actions";
+import type { DiscoveryCard } from "@/app/discovery/feedTypes";
 import type { SectionResult } from "@/services/types";
 import { sectionsToEvents } from "@/utils/schedule";
 
@@ -101,13 +101,13 @@ function prepareImage(url: string | null, fallback: string) {
 type Snapshot = {
     cache: ReturnType<typeof createScheduleCache>;
     update: symbol;
-    person: Match;
+    person: DiscoveryCard;
     events: Schedule;
     avatarUrl: string;
     bannerUrl: string;
 };
 
-export function useDiscoveryPanel(viewerId: string | undefined, selected: Match | null, loading: boolean) {
+export function useDiscoveryPanel(viewerId: string | undefined, selected: DiscoveryCard | null, loading: boolean) {
     const cache = useMemo(() => createScheduleCache(viewerId), [viewerId]);
     const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
     const [failure, setFailure] = useState<{ cache: typeof cache; studentId: string; attempt: number } | null>(null);

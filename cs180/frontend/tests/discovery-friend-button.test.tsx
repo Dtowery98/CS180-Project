@@ -1,11 +1,11 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import DiscoveryClient from "@/app/discovery/discoveryClient";
-import { getStudentIdsFor } from "@/app/discovery/actions";
+import { readDiscoveryFeed, searchDiscoveryPeople } from "@/app/discovery/actions";
 import { acceptFriendRequest, getFriendStatus, sendFriendRequest } from "@/app/friends/actions";
 import { getFreeTimeMatches } from "@/app/matches/actions";
 import { searchSections } from "@/app/onboarding/step2/actions";
 import { getClubOptions } from "@/app/onboarding/step3/actions";
-import { useInboxData } from "@/components/viewerData/viewerData";
+import type { DiscoveryCard } from "@/app/discovery/feedTypes";
 import type { CircleView } from "@/components/discovery/discoveryCircle";
 
 jest.mock("../src/app/friends/actions", () => ({
@@ -17,7 +17,7 @@ jest.mock("../src/app/matches/actions", () => ({
     getFreeTimeMatches: jest.fn(),
     getStudentClubs: jest.fn(async () => []),
 }));
-jest.mock("../src/app/discovery/actions", () => ({ getStudentIdsFor: jest.fn() }));
+jest.mock("../src/app/discovery/actions", () => ({ readDiscoveryFeed: jest.fn(), searchDiscoveryPeople: jest.fn() }));
 jest.mock("../src/app/onboarding/step2/actions", () => ({ searchSections: jest.fn() }));
 jest.mock("../src/app/onboarding/step3/actions", () => ({ getClubOptions: jest.fn() }));
 jest.mock("../src/components/navBar/navBar", () => ({ center }: { center: React.ReactNode }) => center);
@@ -25,9 +25,10 @@ jest.mock("../src/components/discovery/clubsModal", () => () => null);
 jest.mock("../src/components/ui/calendar", () => () => null);
 jest.mock("../src/components/discovery/discoveryCircle", () => ({
     __esModule: true,
-    default: ({ onSelect, onViewChange, people }: {
+    default: ({ onSelect, onViewChange, onRevealMore, people }: {
         onSelect: (id: string) => void;
         onViewChange: (view: CircleView) => void;
+        onRevealMore?: () => void;
         people: { name: string; sharedFreeHours: number }[];
     }) => (
         <>
@@ -35,6 +36,7 @@ jest.mock("../src/components/discovery/discoveryCircle", () => ({
             <button type="button" onClick={() => onSelect("student-3")}>Select third student</button>
             <button type="button" onClick={() => onViewChange("forYou")}>For You tab</button>
             <button type="button" onClick={() => onViewChange("friends")}>Friends tab</button>
+            {onRevealMore && <button type="button" onClick={onRevealMore}>Reveal more</button>}
             <output aria-label="Visible matches">{people.map((person) => `${person.name}: ${person.sharedFreeHours}`).join(", ")}</output>
         </>
     ),
@@ -51,31 +53,59 @@ const initialMatches = ["student-1", "student-2", "student-3"].map((id) => ({
     id, full_name: id, avatar_url: null, banner_url: null, sharedCourses: [], sharedFreeHours: 0, sharedFreeSlots: [],
 }));
 
+async function renderFeed(cards: DiscoveryCard[] = initialMatches) {
+    const feed = Promise.resolve({ cards, nextCursor: null, count: null });
+    await act(async () => { render(<DiscoveryClient initialFeed={feed} />); });
+}
+
 beforeEach(() => {
     global.fetch = mockFetch;
     mockFetch.mockReset().mockResolvedValue(emptySchedule);
     jest.mocked(getFriendStatus).mockReset().mockResolvedValue("none");
     jest.mocked(getClubOptions).mockResolvedValue([]);
-    jest.mocked(useInboxData).mockReturnValue({ inbox: null, inboxError: null });
+    jest.mocked(searchDiscoveryPeople).mockResolvedValue([]);
 });
 
 afterEach(() => { global.fetch = originalFetch; });
+
+test("renders the normal Discovery layout before data and retries a failed next page", async () => {
+    let deliver!: (page: { cards: DiscoveryCard[]; nextCursor: string; count: null }) => void;
+    const pending = new Promise<{ cards: DiscoveryCard[]; nextCursor: string; count: null }>((resolve) => { deliver = resolve; });
+    jest.mocked(readDiscoveryFeed).mockRejectedValueOnce(new Error("request failed"))
+        .mockResolvedValueOnce({ cards: [initialMatches[0], initialMatches[1]], nextCursor: null, count: null });
+    await act(async () => { render(<DiscoveryClient initialFeed={pending} />); });
+    expect(screen.getByRole("searchbox")).toBeVisible();
+    expect(screen.getByRole("button", { name: "For You tab" })).toBeVisible();
+    expect(screen.queryByText(/Loading discovery|Loading matches…|No matches yet/)).not.toBeInTheDocument();
+
+    await act(async () => deliver({ cards: [initialMatches[0]], nextCursor: "next", count: null }));
+    fireEvent.click(await screen.findByRole("button", { name: "Reveal more" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn’t load more profiles.");
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(screen.getByLabelText("Visible matches")).toHaveTextContent(/^student-1: 0, student-2: 0$/));
+    expect(readDiscoveryFeed).toHaveBeenLastCalledWith({ view: "forYou", filter: null }, "next");
+});
 
 test("searches Discover students by partial name after @ and clears the selected filter", async () => {
     const namedMatches = initialMatches.map((match, index) => ({
         ...match, full_name: ["Alex Rivera", "Alice Nguyen", "Jordan Lee"][index],
     }));
-    render(<DiscoveryClient initialMatches={namedMatches} />);
+    jest.mocked(searchDiscoveryPeople).mockImplementation(async (_, name) =>
+        namedMatches.filter((match) => match.full_name.toLowerCase().includes(name)));
+    jest.mocked(readDiscoveryFeed).mockResolvedValueOnce({ cards: [namedMatches[1]], nextCursor: null, count: 1 });
+    await renderFeed(namedMatches);
     const search = screen.getByRole("searchbox");
     fireEvent.change(search, { target: { value: "@" } });
     expect(screen.getByText("Type a name to search")).toBeVisible();
     fireEvent.change(search, { target: { value: "@missing" } });
-    expect(screen.getByText("No people found")).toBeVisible();
+    expect(await screen.findByText("No people found")).toBeVisible();
     fireEvent.change(search, { target: { value: "@ALI" } });
-    fireEvent.click(screen.getByRole("button", { name: "Alice Nguyen" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Alice Nguyen" }));
     const visible = screen.getByLabelText("Visible matches");
-    expect(visible).toHaveTextContent(/^Alice Nguyen: 0$/);
-    expect(getStudentIdsFor).not.toHaveBeenCalled();
+    await waitFor(() => expect(visible).toHaveTextContent(/^Alice Nguyen: 0$/));
+    expect(readDiscoveryFeed).toHaveBeenCalledWith({
+        view: "forYou", filter: { kind: "person", id: "student-2", name: "Alice Nguyen" },
+    }, null);
     expect(searchSections).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
@@ -83,27 +113,24 @@ test("searches Discover students by partial name after @ and clears the selected
     await screen.findByText("Alex Rivera");
 });
 
-test("switches between the server ranking and cached friends without fetching another ranking", async () => {
-    const ranked = initialMatches.map((match) => match.id === "student-3" ? { ...match, sharedFreeHours: 4 } : match);
-    jest.mocked(useInboxData).mockReturnValue({
-        inbox: {
-            viewerId: "viewer",
-            requests: [],
-            friends: [
-                { id: "without-classes", full_name: "No saved classes", avatar_url: null, contacts: null },
-                { id: "student-3", full_name: "student-3", avatar_url: null, contacts: null },
-            ],
-        },
-        inboxError: null,
+test("loads Friends from the server and reuses the first For You page on return", async () => {
+    jest.mocked(readDiscoveryFeed).mockResolvedValueOnce({
+        cards: [
+            { ...initialMatches[2], sharedFreeHours: 4 },
+            { ...initialMatches[0], id: "without-classes", full_name: "No saved classes" },
+        ],
+        nextCursor: null,
+        count: null,
     });
-    render(<DiscoveryClient initialMatches={ranked} forYouLimit={2} />);
+    await renderFeed(initialMatches.slice(0, 2));
     const visible = screen.getByLabelText("Visible matches");
-    expect(visible).toHaveTextContent("student-1: 0, student-2: 0");
+    await waitFor(() => expect(visible).toHaveTextContent("student-1: 0, student-2: 0"));
 
     fireEvent.click(screen.getByRole("button", { name: "Friends tab" }));
-    expect(visible).toHaveTextContent("student-3: 4, No saved classes: 0");
+    await waitFor(() => expect(visible).toHaveTextContent("student-3: 4, No saved classes: 0"));
     fireEvent.click(screen.getByRole("button", { name: "For You tab" }));
     expect(visible).toHaveTextContent("student-1: 0, student-2: 0");
+    expect(readDiscoveryFeed).toHaveBeenCalledTimes(1);
     expect(getFreeTimeMatches).not.toHaveBeenCalled();
     await screen.findByText("student-1");
 });
@@ -111,8 +138,8 @@ test("switches between the server ranking and cached friends without fetching an
 test("Add shows Requested before the server responds and rolls back on failure", async () => {
     let finish!: (result: { error: string }) => void;
     jest.mocked(sendFriendRequest).mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
-    render(<DiscoveryClient initialMatches={initialMatches} />);
-    const add = screen.getByRole("button", { name: "Add" });
+    await renderFeed();
+    const add = await screen.findByRole("button", { name: "Add" });
     await waitFor(() => expect(add).toBeEnabled());
     expect(getFreeTimeMatches).not.toHaveBeenCalled();
     fireEvent.click(add);
@@ -132,7 +159,7 @@ test("Accept shows Friends immediately and a late reply stays tied to that stude
     let finish!: (result: Record<string, never>) => void;
     jest.mocked(getFriendStatus).mockImplementation(async (id) => id === "student-1" ? "incoming" : "none");
     jest.mocked(acceptFriendRequest).mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
-    render(<DiscoveryClient initialMatches={initialMatches} />);
+    await renderFeed();
 
     fireEvent.click(await screen.findByRole("button", { name: "Accept" }));
     expect(screen.getByRole("button", { name: "Friends" })).toBeDisabled();
@@ -150,7 +177,7 @@ test("keeps the old panel during handoff and ignores B when it resolves after C"
     mockFetch.mockImplementation((url: string) => url.endsWith("student-2")
         ? new Promise((resolve) => { finishB = resolve; })
         : Promise.resolve(emptySchedule));
-    render(<DiscoveryClient initialMatches={initialMatches} />);
+    await renderFeed();
     const first = await screen.findByText("student-1");
 
     fireEvent.click(screen.getByRole("button", { name: "Select other student" }));

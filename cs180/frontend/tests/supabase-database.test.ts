@@ -5,7 +5,7 @@ jest.mock("../src/utils/supabase/server", () => ({ createClient: () => mockCreat
 
 function query(result: { data?: any; error?: any } = { data: null, error: null }) {
   const q: any = {};
-  for (const method of ["select","eq","or","order","limit","insert","update","delete","in","upsert","ilike"]) q[method] = jest.fn(() => q);
+  for (const method of ["select","eq","or","order","limit","insert","update","delete","in","not","upsert","ilike"]) q[method] = jest.fn(() => q);
   q.maybeSingle = jest.fn().mockResolvedValue(result);
   q.single = jest.fn().mockResolvedValue(result);
   q.then = (resolve: any, reject: any) => Promise.resolve(result).then(resolve, reject);
@@ -100,9 +100,13 @@ describe("SupabaseDatabase core operations", () => {
 
     const del = query();
     const ins = query();
-    mockCreateClient.mockResolvedValue({ from: jest.fn().mockReturnValueOnce(del).mockReturnValueOnce(ins) });
+    mockCreateClient.mockResolvedValue({ from: jest.fn().mockReturnValueOnce(ins).mockReturnValueOnce(del) });
     await db.setMyClubs("u1", [2, 1, 2]);
-    expect(ins.insert).toHaveBeenCalledWith([{ student_id: "u1", club_id: 2 }, { student_id: "u1", club_id: 1 }]);
+    expect(ins.upsert).toHaveBeenCalledWith(
+      [{ student_id: "u1", club_id: 2 }, { student_id: "u1", club_id: 1 }],
+      { onConflict: "student_id,club_id", ignoreDuplicates: true },
+    );
+    expect(del.not).toHaveBeenCalledWith("club_id", "in", "(2,1)");
   });
 
   test("clears clubs without inserting an empty array and propagates delete errors", async () => {

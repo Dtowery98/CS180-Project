@@ -1,15 +1,48 @@
-import { getStudentIdsFor } from "@/app/discovery/actions";
+import { getStudentIdsFor, readDiscoveryFeed } from "@/app/discovery/actions";
 import { createAuthProvider, createDatabase } from "@/services/providers";
 import type { DiscoveryFilter } from "@/services/types";
+import { createClient } from "@/utils/supabase/server";
+import { after } from "next/server";
 
 const mockGetCurrentUser = jest.fn();
 const mockGetStudentIdsInCourse = jest.fn();
 const mockGetStudentIdsInClub = jest.fn();
 
+jest.mock("next/server", () => ({ after: jest.fn() }));
+jest.mock("../src/utils/supabase/server", () => ({ createClient: jest.fn() }));
 jest.mock("../src/services/providers", () => ({
     createAuthProvider: jest.fn(),
     createDatabase: jest.fn(),
 }));
+
+test("reads prepared pages and queues first-page refresh after responding", async () => {
+    const previous = process.env;
+    process.env = { ...previous, DISCOVERY_FEED_MODE: "prepared", DISCOVERY_FEED_LOG_SAMPLE: "0", USE_FAKE_BACKEND: "false" };
+    try {
+        const rpc = jest.fn().mockResolvedValue({
+            data: { cards: [], nextCursor: "next", count: null, source: "prepared", snapshotAgeSeconds: 40 },
+            error: null,
+        });
+        jest.mocked(createClient).mockResolvedValue({
+            auth: { getSession: jest.fn().mockResolvedValue({ data: { session: {} } }) },
+            rpc,
+        } as unknown as Awaited<ReturnType<typeof createClient>>);
+
+        const query = { view: "forYou", filter: null } as const;
+        await expect(readDiscoveryFeed(query)).resolves.toEqual({ cards: [], nextCursor: "next", count: null });
+        expect(rpc).toHaveBeenCalledTimes(1);
+        expect(rpc).toHaveBeenCalledWith("read_discovery_feed", expect.objectContaining({ use_prepared: true, page_cursor: null }));
+        await (jest.mocked(after).mock.calls[0][0] as () => Promise<void>)();
+        expect(rpc).toHaveBeenLastCalledWith("touch_discovery_feed");
+
+        jest.mocked(after).mockClear();
+        await readDiscoveryFeed(query, "next");
+        expect(rpc).toHaveBeenLastCalledWith("read_discovery_feed", expect.objectContaining({ page_cursor: "next" }));
+        expect(after).not.toHaveBeenCalled();
+    } finally {
+        process.env = previous;
+    }
+});
 
 describe("getStudentIdsFor", () => {
     const mockDb = {
