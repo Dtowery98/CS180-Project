@@ -83,7 +83,7 @@ export default function FriendList({ onClose }: { onClose: () => void }) {
     id: friend.id,
     name: friend.full_name,
     avatar: avatarOr(friend.avatar_url, i),
-    banner: BANNER,
+    banner: friend.banner_url ?? BANNER,
     courses: [],
     onOpen: () => setOpenFriend(friend),
     actions: [{ label: "Contact info", onClick: () => setOpenFriend(friend) }],

@@ -9,28 +9,35 @@ import Button from "@/components/ui/button";
 export default function OnboardingPage() {
   const router = useRouter();
   const [photo, setPhoto] = useState<Blob | null>(null);
+  const [banner, setBanner] = useState<Blob | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
-  async function handleContinue() {
+    async function handleContinue() {
     if (saving) return;
     setSaving(true);
     setError("");
+
+    // Whatever the student picked each to its own upload route
+    const uploads = [
+      { blob: photo, url: "/onboarding/step1/avatar", fallback: "Couldn't save your photo. Please try again." },
+      { blob: banner, url: "/onboarding/step1/banner", fallback: "Couldn't save your banner. Please try again." },
+    ];
+
     try {
-      if (photo) {
-        const response = await fetch("/onboarding/step1/avatar", { method: "POST", body: photo });
+      for (const { blob, url, fallback } of uploads) {
+        if (!blob) continue; // skipped this one
+        const response = await fetch(url, { method: "POST", body: blob });
         if (!response.ok) {
           const result = await response.json().catch(() => null);
-          setError(result?.error ?? "Couldn't save your photo. Please try again.");
+          setError(result?.error ?? fallback);
           setSaving(false);
           return;
         }
       }
       router.push("/onboarding/step2");
-    } catch (error) {
-      setError(error instanceof Error && !(error instanceof TypeError)
-        ? error.message
-        : "Couldn't save your photo. Please try again.");
+    } catch {
+      setError("Couldn't save your pictures. Please try again.");
       setSaving(false);
     }
   }
@@ -46,7 +53,7 @@ export default function OnboardingPage() {
           <p className="mt-1 text-base text-foreground sm:text-xl">Upload a photo and banner</p>
         </div>
         <div className="relative flex w-full flex-1 flex-col rounded-t-2xl bg-control-dark">
-          <PictureUpload kind="banner" disabled={saving} />
+                    <PictureUpload kind="banner" disabled={saving} onApply={setBanner} />
           <div aria-hidden="true" className="pointer-events-none relative flex flex-1 flex-col px-2 pt-2 pb-3 text-label select-none [--schedule-columns:64px_repeat(5,minmax(0,1fr))] sm:px-4 sm:[--schedule-columns:84px_repeat(5,minmax(0,1fr))]">
             <div className="grid h-[33px] shrink-0 grid-cols-(--schedule-columns) items-center border-b border-[#333]">
               <span className="text-left text-xs sm:text-sm">Time</span>

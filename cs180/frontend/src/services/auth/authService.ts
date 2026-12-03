@@ -55,7 +55,8 @@ export async function signupService(
         await db.createProfile({
             id: result.user.id,
             email: result.user.email,
-            full_name: cleanFullName
+            full_name: cleanFullName,
+            avatar_url: null
         });
     } catch {
         return {

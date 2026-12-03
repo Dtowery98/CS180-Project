@@ -21,6 +21,7 @@ export interface IDatabase {
     getAllProfiles(): Promise<Profile[]>;
     createProfile(profile: Profile): Promise<Profile>;
     setAvatar(userId: string, image: Buffer): Promise<string>;
+    setBanner(userId: string, image: Buffer): Promise<string>;
 
 
     //friends 
@@ -32,6 +33,7 @@ export interface IDatabase {
     getFriendStatus(userId: string, otherId: string): Promise<FriendStatus>;
     getIncomingRequests(userId: string): Promise<FriendRequest[]>;
     getFriends(userId: string): Promise<Friend[]>;
+    declineFriendRequest(receiverId: string, senderId: string): Promise<void>;
     // Courses and sections
     searchSections(query: string): Promise<SectionResult[]>;
 

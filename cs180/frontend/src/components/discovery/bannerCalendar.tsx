@@ -6,13 +6,15 @@ import type { FriendStatus } from "@/services/types";
 type BannerCalendarProps = {
     name: string | null;          // selected match's name (null = nobody yet)
     avatarUrl: string | null;     // their photo (null = placeholder)
+    bannerUrl?: string | null;    // their banner 
     events: CalendarEvent[];      // their classes, ready for the calendar
     friendStatus?: FriendStatus;     // how you relate to this person
     onAdd?: () => void;              // clicked Add / Accept
     onClubsClick?: () => void;       // clicked Clubs (opens their clubs pop-up)
 };
 
-export default function BannerCalendar({ name, avatarUrl, events, friendStatus = "none", onAdd, onClubsClick }: BannerCalendarProps) {
+export default function BannerCalendar({ name, avatarUrl, bannerUrl, events, friendStatus = "none", onAdd, onClubsClick }: BannerCalendarProps) {
+
         // What the Add button says and whether it can be clicked
     const addLabel =
         friendStatus === "friends" ? "Friends"
@@ -24,7 +26,7 @@ export default function BannerCalendar({ name, avatarUrl, events, friendStatus =
         <div className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-3xl bg-calendar-surface lg:rounded-[calc(50*var(--frame-unit))]">
             <div className="relative h-[min(273px,45%)] shrink-0 overflow-hidden [container-type:size] lg:h-[calc(273*var(--frame-unit))]">
                 <div className="absolute inset-0">
-                    <img src="/discovery/cover.png" alt="" className="size-full object-cover" />
+                                        <img src={bannerUrl ?? "/discovery/cover.png"} alt="" className="size-full object-cover" />
                     <div
                         className="absolute inset-0"
                         style={{ backgroundImage: "linear-gradient(90deg, #000c 0%, #000a 46.154%, #0005 76.923%, transparent 100%)" }}

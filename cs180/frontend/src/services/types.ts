@@ -7,7 +7,8 @@ export type Profile = {
     id: string;
     email: string;
     full_name: string;
-    avatar_url?: string | null;
+    avatar_url: string | null;
+    banner_url?: string | null;
 };
 
 // Just what the club picker needs
@@ -15,13 +16,6 @@ export type ClubOption = {
     id: number;
     name: string;
 };
-
-export type Contacts = {
-    instagram: string | null;
-    discord: string | null;
-    phone: string | null;
-    snapchat: string | null;
-}; 
 
 export type AuthResult = {
     user: User | null;
@@ -121,10 +115,6 @@ export type SectionResult = {
 };
 
 
-
-// How you relate to another student
-export type FriendStatus = "none" | "requested" | "incoming" | "friends";
-
 // A pending request someone sent you
 export type FriendRequest = {
     sender_id: string;
@@ -139,4 +129,33 @@ export type Friend = {
     full_name: string;
     avatar_url: string | null;
     contacts: Contacts | null;
+    banner_url?: string | null;   // optional, like Profile (missing = default cover)
 };
+
+export type Contacts = {
+    instagram: string | null;
+    discord: string | null;
+    phone: string | null;
+    snapchat: string | null;
+};
+
+export type ProfileContacts = Contacts & {
+    id: string;
+    updated_at: string;
+};
+
+// Database record
+export type FriendRequestRecord = {
+    sender_id: string;
+    receiver_id: string;
+    status: "pending" | "accepted" | "declined";
+    created_at: string;
+};
+
+// How you relate to another student
+export type FriendStatus =
+    | "none"
+    | "requested"
+    | "incoming"
+    | "friends"
+    | "declined";

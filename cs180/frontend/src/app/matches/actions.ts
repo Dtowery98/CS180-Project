@@ -11,34 +11,38 @@ export type Match = {
     id: string;
     full_name: string;
     avatar_url: string | null;      // NEW: their profile photo
+    banner_url: string | null; 
     sharedCourses: string[];        // NEW: classes you both take, e.g. ["CS 180", "MATH 9A"]
     sharedFreeHours: number;
     sharedFreeSlots: string[];
+    
 };
 
 // One row from the query below
 type Row = {
     student_id: string;
-    profiles: { full_name: string; avatar_url: string | null } | null;   // NEW: avatar_url
+       profiles: { full_name: string; avatar_url: string | null; banner_url: string | null } | null;
     sections: { course_code: string; meetings: ScheduleMeeting[] } | null;       // NEW: course_code
 };
 
 // Other students ranked by how many hours you're both free
 export async function getFreeTimeMatches(): Promise<Match[]> {
-    const userId = await currentUserId();
-    if (!userId) return [];
-    return computeMatches(userId);
+    const user = await createAuthProvider().getCurrentUser();
+    if (!user) return [];
+    const matches = await computeMatches(user.id);
+    // The fake backend only shows the top 10
+    return process.env.USE_FAKE_BACKEND === "true" ? matches.slice(0, 10) : matches;
 }
 
 // Only the people you're friends with, ranked the same way.
 // Friends with no saved classes still show up, with 0 shared hours.
 export async function getFriendMatches(): Promise<Match[]> {
-    const userId = await currentUserId();
-    if (!userId) return [];
+    const user = await createAuthProvider().getCurrentUser();
+    if (!user) return [];
     try {
         const [friends, matches] = await Promise.all([
-            createDatabase().getFriends(userId),
-            computeMatches(userId),
+            createDatabase().getFriends(user.id),
+            computeMatches(user.id),
         ]);
         const byId = new Map(matches.map((match) => [match.id, match]));
         return friends
@@ -46,6 +50,7 @@ export async function getFriendMatches(): Promise<Match[]> {
                 id: friend.id,
                 full_name: friend.full_name,
                 avatar_url: friend.avatar_url,
+                banner_url: friend.banner_url ?? null,
                 sharedCourses: [],
                 sharedFreeHours: 0,
                 sharedFreeSlots: [],
@@ -57,21 +62,82 @@ export async function getFriendMatches(): Promise<Match[]> {
     }
 }
 
-async function currentUserId(): Promise<string | null> {
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    return user?.id ?? null;
-}
-
 // Every other student, sorted by shared free hours (most first)
 async function computeMatches(userId: string): Promise<Match[]> {
+    const db = createDatabase();
     const user = { id: userId };
+
+    // Fake backend: use the fake profiles and schedules.
+    if (process.env.USE_FAKE_BACKEND === "true") {
+        const profiles = await db.getAllProfiles();
+
+        const schedules = await Promise.all(
+            profiles.map(async (profile) => ({
+                profile,
+                sections: await db.getMySections(profile.id),
+            }))
+        );
+
+        const myEntry = schedules.find(
+            (entry) => entry.profile.id === user.id
+        );
+
+        if (!myEntry) return [];
+
+             // Same free-time helper the Supabase version uses
+        const myFree = [...getFreeTimeSlots(myEntry.sections.flatMap((section) => section.meetings))];
+
+        const matches: Match[] = [];
+
+        for (const entry of schedules) {
+            if (entry.profile.id === user.id) continue;
+
+            const theirFree = getFreeTimeSlots(entry.sections.flatMap((section) => section.meetings));
+            const sharedFreeSlots = myFree.filter((slot) => theirFree.has(slot));
+
+            const myCourses = new Set(
+                myEntry.sections.map((section) => section.course_code)
+            );
+
+            const sharedCourses = [
+                ...new Set(entry.sections.map((section) => section.course_code)),
+            ].filter((course) => myCourses.has(course));
+
+            matches.push({
+                id: entry.profile.id,
+                full_name: entry.profile.full_name,
+                avatar_url: entry.profile.avatar_url ?? null,
+                sharedCourses,
+                sharedFreeHours: sharedFreeSlots.length,
+                sharedFreeSlots,
+                banner_url: entry.profile.banner_url ?? null,
+            });
+        }
+
+        return matches.sort((a, b) => b.sharedFreeHours - a.sharedFreeHours);
+    }
+
+    // Supabase version
     const supabase = await createClient();
+
+    const { data, error } = await supabase
+        .from("student_sections")
+        .select(`
+            student_id,
+            profiles ( full_name, avatar_url, banner_url ),
+            sections ( course_code, meetings ( days, start_time, end_time ) )
+        `);
+
+    if (error) {
+        console.error("getFreeTimeMatches error:", error);
+        return [];
+    }
 
     // Group rows by student: id -> { name, photo, meetings, courses }
     const students = new Map<string, {
         name: string;
         avatarUrl: string | null;
+        bannerUrl: string | null;
         meetings: ScheduleMeeting[];
         courses: Set<string>;                                   // NEW
     }>();
@@ -82,7 +148,7 @@ async function computeMatches(userId: string): Promise<Match[]> {
             .from("student_sections")
             .select(`
                 student_id,
-                profiles ( full_name, avatar_url ),
+                profiles ( full_name, avatar_url, banner_url ),
                 sections ( course_code, meetings ( days, start_time, end_time ) )
             `)
             .order("student_id")
@@ -100,6 +166,7 @@ async function computeMatches(userId: string): Promise<Match[]> {
             const entry = students.get(row.student_id) ?? {
                 name: row.profiles?.full_name ?? "Unknown",
                 avatarUrl: row.profiles?.avatar_url ?? null,
+                bannerUrl: row.profiles?.banner_url ?? null,
                 meetings: [],
                 courses: new Set<string>(),
             };
@@ -127,6 +194,7 @@ async function computeMatches(userId: string): Promise<Match[]> {
             id,
             full_name: other.name,
             avatar_url: other.avatarUrl,
+            banner_url: other.bannerUrl,
             sharedCourses,
             sharedFreeHours: shared.length,
             sharedFreeSlots: shared,

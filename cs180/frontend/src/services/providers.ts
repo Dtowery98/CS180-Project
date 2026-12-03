@@ -9,12 +9,14 @@ import { SupabaseDatabase } from "./database/SupabaseDatabase";
 
 const useFakeBackend = process.env.USE_FAKE_BACKEND === "true";
 
+// Keep one fake instance for this running server process.
+const fakeAuth = new FakeAuthProvider();
+const fakeDatabase = new FakeDatabase();
+
 export function createAuthProvider(): IAuthProvider {
-    if (useFakeBackend) return new FakeAuthProvider();
-    return new SupabaseAuthProvider();
+    return useFakeBackend ? fakeAuth : new SupabaseAuthProvider();
 }
 
 export function createDatabase(): IDatabase {
-    if (useFakeBackend) return new FakeDatabase();
-    return new SupabaseDatabase();
+    return useFakeBackend ? fakeDatabase : new SupabaseDatabase();
 }
