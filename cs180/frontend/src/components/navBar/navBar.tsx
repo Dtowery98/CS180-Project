@@ -29,7 +29,7 @@ const menuItemClassName = "flex w-full cursor-pointer items-center gap-2 rounded
 function AccountMenu({ name, avatarUrl, onEdit }: Pick<NavBarProps, "name" | "avatarUrl"> & { onEdit: () => void }) {
   const { viewer, clearViewer } = useViewerData();
   const [isLoggingOut, startTransition] = useTransition();
-  const trigger = useRef<HTMLElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
   const editRequested = useRef(false);
 
   function handleLogout() {
