@@ -6,7 +6,8 @@
 //  - Clubs:    saved on "Save changes" (saveMyClubs, same as onboarding step 3)
 //  - Classes:  saved right away in the class pop-up (addSection/removeSection, like step 2)
 //  - Contacts: saved by the Connections screen's own Save button (saveMyContacts)
-//  - Name, bio, banner: on screen only for now — the database has no way to save them yet.
+//  - Banner:   saved on "Save changes" (POST to /onboarding/step1/banner, same as onboarding step 1)
+//  - Name, bio: on screen only for now — the database has no way to save them yet.
 //    TODO (database): add columns + IDatabase methods, then save them in handleSave.
 //
 // Editing: `draft` is a copy of the profile you edit. Cancel throws it away;
@@ -23,7 +24,7 @@ import { getMySections } from "@/app/onboarding/step2/actions";
 import { getClubOptions, getMyClubIds, saveMyClubs } from "@/app/onboarding/step3/actions";
 import { getMyContacts } from "@/app/contacts/actions";
 import type { ClubOption, Contacts, SectionResult } from "@/services/types";
-import { AVATAR_SIZE } from "@/utils/avatar";
+import { AVATAR_SIZE, BANNER_HEIGHT, BANNER_WIDTH } from "@/utils/avatar";
 
 // The parts of the profile that go through Edit -> Save/Cancel
 type EditableProfile = {
@@ -36,26 +37,29 @@ type EditableProfile = {
 
 const EMPTY: EditableProfile = { name: "", bio: "", avatarUrl: null, banner: null, clubs: [] };
 
-// Turns a picked photo into the PNG the avatar route accepts:
-// exactly AVATAR_SIZE x AVATAR_SIZE (320x320), cropped to a centered square.
-function photoToPng(file: File): Promise<Blob> {
+// Turns a picked image into the PNG the upload routes accept: exactly width x height,
+// cropped from the center (square for photos, 3:1 for banners)
+function imageToPng(file: File, width: number, height: number): Promise<Blob> {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
     const img = new Image();
     img.onload = () => {
-      const side = Math.min(img.width, img.height); // crop to a centered square
+      // Biggest centered piece of the image with the right shape
+      const scale = Math.max(width / img.width, height / img.height);
+      const cropWidth = width / scale;
+      const cropHeight = height / scale;
       const canvas = document.createElement("canvas");
-      canvas.width = AVATAR_SIZE;
-      canvas.height = AVATAR_SIZE;
+      canvas.width = width;
+      canvas.height = height;
       canvas
         .getContext("2d")
-        ?.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, AVATAR_SIZE, AVATAR_SIZE);
+        ?.drawImage(img, (img.width - cropWidth) / 2, (img.height - cropHeight) / 2, cropWidth, cropHeight, 0, 0, width, height);
       URL.revokeObjectURL(url);
-      canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("That photo couldn't be read."))), "image/png");
+      canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("That image couldn't be read."))), "image/png");
     };
     img.onerror = () => {
       URL.revokeObjectURL(url);
-      reject(new Error("That photo couldn't be read."));
+      reject(new Error("That image couldn't be read."));
     };
     img.src = url;
   });
@@ -67,6 +71,7 @@ export default function ProfilePage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [newPhoto, setNewPhoto] = useState<Blob | null>(null); // picked but not uploaded yet
+  const [newBanner, setNewBanner] = useState<Blob | null>(null); // picked but not uploaded yet
 
   const [sections, setSections] = useState<SectionResult[]>([]);
   const [contacts, setContacts] = useState<Contacts | null>(null);
@@ -80,6 +85,7 @@ export default function ProfilePage() {
         ...s,
         name: me?.full_name ?? "",
         avatarUrl: me?.avatar_url ?? null,
+        banner: me?.banner_url ?? null,
         clubs: options.filter((club) => myIds.includes(club.id)).map((club) => club.name),
       }));
     });
@@ -98,22 +104,34 @@ export default function ProfilePage() {
   function startEditing() {
     setError("");
     setNewPhoto(null);
+    setNewBanner(null);
     setDraft({ ...saved });
   }
 
   function cancelEditing() {
     setError("");
     setNewPhoto(null);
+    setNewBanner(null);
     setDraft(null);
   }
 
   async function changeAvatar(file: File) {
     try {
-      const png = await photoToPng(file);
+      const png = await imageToPng(file, AVATAR_SIZE, AVATAR_SIZE);
       setNewPhoto(png);
       update({ avatarUrl: URL.createObjectURL(png) }); // preview
     } catch (e) {
       setError(e instanceof Error ? e.message : "That photo couldn't be read.");
+    }
+  }
+
+  async function changeBanner(file: File) {
+    try {
+      const png = await imageToPng(file, BANNER_WIDTH, BANNER_HEIGHT);
+      setNewBanner(png);
+      update({ banner: URL.createObjectURL(png) }); // preview
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "That banner couldn't be read.");
     }
   }
 
@@ -132,6 +150,16 @@ export default function ProfilePage() {
         setNewPhoto(null);
       }
 
+      // Banner: only upload if a new one was picked. Same route as onboarding step 1.
+      if (newBanner) {
+        const response = await fetch("/onboarding/step1/banner", { method: "POST", body: newBanner });
+        if (!response.ok) {
+          const result = await response.json().catch(() => null);
+          return setError(result?.error ?? "Couldn't save your banner. Please try again.");
+        }
+        setNewBanner(null);
+      }
+
       // Clubs: only save if they changed (saveMyClubs replaces the old picks)
       const clubsChanged =
         draft.clubs.length !== saved.clubs.length || draft.clubs.some((c) => !saved.clubs.includes(c));
@@ -141,7 +169,7 @@ export default function ProfilePage() {
         if (result.error) return setError(result.error);
       }
 
-      // TODO (database): save name, bio and banner here once the database supports them.
+      // TODO (database): save name and bio here once the database supports them.
       setSaved({ ...draft, name: draft.name.trim() || saved.name, bio: draft.bio.trim() });
       setDraft(null);
     } catch (e) {
@@ -176,7 +204,7 @@ export default function ProfilePage() {
           avatarUrl={profile.avatarUrl}
           name={profile.name}
           editing={editing}
-          onBannerChange={(file) => update({ banner: URL.createObjectURL(file) })}
+          onBannerChange={changeBanner}
           onAvatarChange={changeAvatar}
           onEditClick={startEditing}
         />

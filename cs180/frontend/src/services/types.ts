@@ -129,6 +129,8 @@ export type Friend = {
     full_name: string;
     avatar_url: string | null;
     contacts: Contacts | null;
+    banner_url: string | null;
+    
 };
 
 export type Contacts = {

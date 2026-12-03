@@ -126,7 +126,7 @@ export class SupabaseDatabase implements IDatabase {
 
         // 2. Their profiles and contacts, fetched at the same time
         const [profilesResult, contactsResult] = await Promise.all([
-            supabase.from("profiles").select("id, full_name, avatar_url").in("id", friendIds),
+            supabase.from("profiles").select("id, full_name, avatar_url, banner_url").in("id", friendIds),
             supabase.from("profile_contacts").select("id, instagram, discord, phone, snapchat").in("id", friendIds),
         ]);
         if (profilesResult.error) throw profilesResult.error;
@@ -138,6 +138,7 @@ export class SupabaseDatabase implements IDatabase {
                 id: p.id,
                 full_name: p.full_name,
                 avatar_url: p.avatar_url,
+                banner_url: p.banner_url,
                 contacts: c
                     ? { instagram: c.instagram, discord: c.discord, phone: c.phone, snapchat: c.snapchat }
                     : null,

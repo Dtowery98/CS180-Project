@@ -580,6 +580,7 @@ export class FakeDatabase implements IDatabase {
                     id,
                     full_name: profile?.full_name ?? "Unknown",
                     avatar_url: profile?.avatar_url ?? null,
+                    banner_url: profile?.banner_url ?? null,
                     contacts: this.contacts.get(id) ?? null,
                 };
             });
