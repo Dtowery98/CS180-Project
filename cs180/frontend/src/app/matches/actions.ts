@@ -98,7 +98,7 @@ async function computeMatches(userId: string): Promise<Match[]> {
                 full_name: entry.profile.full_name,
                 avatar_url: entry.profile.avatar_url ?? null,
                 sharedCourses,
-                sharedFreeHours: sharedFreeSlots.length,
+                sharedFreeHours: sharedFreeSlots.length / 60,
                 sharedFreeSlots,
                 banner_url: entry.profile.banner_url ?? null,
             });
@@ -173,7 +173,7 @@ async function computeMatches(userId: string): Promise<Match[]> {
             avatar_url: other.avatarUrl,
             banner_url: other.bannerUrl,
             sharedCourses,
-            sharedFreeHours: shared.length,
+            sharedFreeHours: shared.length / 60,
             sharedFreeSlots: shared,
         });
     }
