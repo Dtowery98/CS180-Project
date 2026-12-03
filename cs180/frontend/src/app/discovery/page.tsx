@@ -10,11 +10,7 @@ async function DiscoveryFeed() {
 
 export default function DiscoveryPage() {
     return (
-        <Suspense fallback={(
-            <main className="grid min-h-dvh place-items-center bg-background">
-                <p role="status" className="text-label">Loading matches…</p>
-            </main>
-        )}>
+        <Suspense fallback={null}>
             <DiscoveryFeed />
         </Suspense>
     );
