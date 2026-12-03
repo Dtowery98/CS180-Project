@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import BannerCalendar from "@/components/discovery/bannerCalendar";
 import DiscoveryCircle from "@/components/discovery/discoveryCircle";
 import NavBar from "@/components/navBar/navBar";
@@ -15,49 +15,70 @@ import DiscoverySearch from "@/components/discovery/discoverySearch";
 import { getStudentIdsFor } from "./actions";
 import type { DiscoveryFilter } from "@/services/types";
 
+const MATCH_BATCH_SIZE = 24;
 
 export default function Discovery() {
-    const [matches, setMatches] = useState<Match[]>([]);
-    const [selectedId, setSelectedId] = useState<string | null>(null);
+    const [matches, setMatches] = useState<Match[] | null>(null);
+    const [preferredId, setPreferredId] = useState<string | null>(null);
     const [view, setView] = useState<CircleView>("forYou");
     const [reloadKey, setReloadKey] = useState(0);
+    const [visibleCount, setVisibleCount] = useState(MATCH_BATCH_SIZE);
+    const [feedVersion, setFeedVersion] = useState(0);
 
-    // Load the people for the current tab (everyone, or just friends); select the best one
+    // Keep the full ranking for this tab in memory as the circle reveals each batch.
     useEffect(() => {
         let cancelled = false;
         const load = view === "friends" ? getFriendMatches : getFreeTimeMatches;
         load().then((results) => {
             if (cancelled) return;
             setMatches(results);
-            setSelectedId((current) =>
-                current !== null && results.some((m) => m.id === current) ? current : results[0]?.id ?? null
-            );
         });
         return () => {
             cancelled = true;
         };
     }, [view, reloadKey]);
 
-    // Search filter: a class or club, and the ids of the students who have it
-    const [filter, setFilter] = useState<DiscoveryFilter | null>(null);
-    const [filterIds, setFilterIds] = useState<Set<string> | null>(null);
-
-    async function changeFilter(next: DiscoveryFilter | null) {
-        setFilter(next);
-        if (!next) {
-            setFilterIds(null);                         // cleared: everyone again
-            setSelectedId(matches[0]?.id ?? null);
-            return;
-        }
-        const ids = new Set(await getStudentIdsFor(next));
-        setFilterIds(ids);
-        setSelectedId(matches.find((m) => ids.has(m.id))?.id ?? null);   // select the best one who has it
+    function resetVisibleMatches() {
+        setVisibleCount(MATCH_BATCH_SIZE);
+        setFeedVersion((version) => version + 1);
     }
 
-    // The matches the circle shows (all of them, or only people with the picked class/club)
-    const shown = filterIds ? matches.filter((m) => filterIds.has(m.id)) : matches;
+    function changeView(next: CircleView) {
+        setMatches(null);
+        setView(next);
+        resetVisibleMatches();
+    }
 
-        const [schedule, setSchedule] = useState<SectionResult[]>([]);
+    const [filter, setFilter] = useState<DiscoveryFilter | null>(null);
+    const [filterIds, setFilterIds] = useState<Set<string> | null | undefined>(null);
+    const filterRequest = useRef(0);
+
+    async function changeFilter(next: DiscoveryFilter | null) {
+        const request = ++filterRequest.current;
+        setFilter(next);
+        setFilterIds(next ? undefined : null);
+        resetVisibleMatches();
+        if (!next) return;
+
+        const ids = new Set(await getStudentIdsFor(next));
+        if (request === filterRequest.current) setFilterIds(ids);
+    }
+
+    const loading = matches === null || filterIds === undefined;
+    const shown = useMemo(() => {
+        if (matches === null || filterIds === undefined) return [];
+        return filterIds ? matches.filter((match) => filterIds.has(match.id)) : matches;
+    }, [matches, filterIds]);
+    const visibleMatches = useMemo(() => shown.slice(0, visibleCount), [shown, visibleCount]);
+    const preferredMatch = visibleMatches.find((match) => match.id === preferredId);
+    if (!loading && preferredId !== null && !preferredMatch) setPreferredId(null);
+    const selected = preferredMatch ?? visibleMatches[0] ?? null;
+    const selectedId = selected?.id ?? null;
+    const revealMore = useCallback(() => {
+        setVisibleCount((count) => count + MATCH_BATCH_SIZE);
+    }, []);
+
+    const [schedule, setSchedule] = useState<{ studentId: string; sections: SectionResult[] } | null>(null);
     const [me, setMe] = useState<Profile | null>(null);
 
     // Load your own profile once (for the header chip)
@@ -67,13 +88,10 @@ export default function Discovery() {
 
     // Whenever the selected person changes, load their schedule
     useEffect(() => {
-        if (!selectedId) {
-            setSchedule([]);
-            return;
-        }
+        if (!selectedId) return;
         let cancelled = false;
         getStudentSchedule(selectedId).then((sections) => {
-            if (!cancelled) setSchedule(sections);
+            if (!cancelled) setSchedule({ studentId: selectedId, sections });
         });
         return () => {
             cancelled = true;
@@ -134,16 +152,13 @@ export default function Discovery() {
 
 
 
-    const selected = matches.find((m) => m.id === selectedId) ?? null;
-
-    // Shape the matches the way the circle wants them
-    const people = shown.map((m) => ({
+    const people = useMemo(() => visibleMatches.map((m) => ({
         id: m.id,
         name: m.full_name,
         avatarUrl: m.avatar_url,
         sharedCourses: m.sharedCourses,
         sharedFreeHours: m.sharedFreeHours,
-    }));
+    })), [visibleMatches]);
     return (
         <div className="flex h-dvh w-full flex-col overflow-hidden bg-background px-4 py-3 sm:px-8 lg:px-[3.25vw] lg:pb-[calc(14*var(--frame-unit))] lg:pt-[calc(11*var(--frame-unit))] lg:[--frame-unit:min(0.069444vw,0.097656dvh)]">
             <NavBar name={me?.full_name ?? ""} avatarUrl={me?.avatar_url ?? null}
@@ -151,16 +166,25 @@ export default function Discovery() {
             />
 
             <div className="mx-auto mt-3 grid min-h-0 w-full flex-1 grid-rows-[minmax(0,1.2fr)_minmax(0,1fr)] gap-3 lg:mt-[calc(17*var(--frame-unit))] lg:max-w-[calc(1220px+12*var(--frame-unit))] lg:grid-cols-[minmax(0,70fr)_minmax(0,52fr)] lg:grid-rows-[minmax(0,1fr)] lg:gap-[calc(12*var(--frame-unit))]">
-                                              <BannerCalendar
+                <BannerCalendar
                     name={selected?.full_name ?? null}
                     avatarUrl={selected?.avatar_url ?? null}
                     bannerUrl={selected?.banner_url ?? null}
-                    events={sectionsToEvents(schedule)}
+                    events={sectionsToEvents(schedule?.studentId === selectedId ? schedule.sections : [])}
                     friendStatus={friendStatus}
                     onAdd={handleAdd}
                     onClubsClick={() => setClubsOpen(true)}
                 />
-                                <DiscoveryCircle people={people} selectedId={selectedId} onSelect={setSelectedId} view={view} onViewChange={setView} />
+                <DiscoveryCircle
+                    people={people}
+                    selectedId={selectedId}
+                    onSelect={setPreferredId}
+                    view={view}
+                    onViewChange={changeView}
+                    feedVersion={feedVersion}
+                    loading={loading}
+                    onRevealMore={visibleCount < shown.length ? revealMore : undefined}
+                />
             </div>
 
             <ClubsModal

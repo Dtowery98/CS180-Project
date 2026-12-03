@@ -120,19 +120,6 @@ async function computeMatches(userId: string): Promise<Match[]> {
     // Supabase version
     const supabase = await createClient();
 
-    const { data, error } = await supabase
-        .from("student_sections")
-        .select(`
-            student_id,
-            profiles ( full_name, avatar_url, banner_url ),
-            sections ( course_code, meetings ( days, start_time, end_time ) )
-        `);
-
-    if (error) {
-        console.error("getFreeTimeMatches error:", error);
-        return [];
-    }
-
     // Group rows by student: id -> { name, photo, meetings, courses }
     const students = new Map<string, {
         name: string;
