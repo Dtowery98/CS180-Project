@@ -47,16 +47,16 @@ export default function OnboardingPage() {
   }
 
   return (
-    <main className="flex min-h-dvh w-full flex-col bg-background p-4 sm:px-8 sm:py-5">
-      <div className="w-full shrink-0 sm:h-10">
+    <main className="flex h-dvh w-full flex-col overflow-clip bg-background p-4 sm:px-8 sm:py-5">
+      <div className="w-full shrink-0 pb-4">
         <OnboardingNavbar currentStep={1} totalSteps={5} />
       </div>
-      <section className="mx-auto flex w-full max-w-[720px] flex-1 flex-col items-center gap-4 text-center">
+      <section className="mx-auto flex w-full max-w-[720px] min-h-0 flex-1 flex-col items-center gap-4 text-center">
         <div className="shrink-0">
           <h1 className="text-[clamp(2rem,6dvh,4.5rem)] font-light leading-tight text-foreground">Say Cheese!</h1>
           <p className="mt-1 text-base text-foreground sm:text-xl">Upload a photo and banner</p>
         </div>
-        <div className="relative flex w-full flex-1 flex-col rounded-t-2xl bg-control-dark">
+        <div className="relative flex min-h-0 w-full flex-1 flex-col overflow-clip rounded-t-2xl bg-control-dark">
                     <PictureUpload kind="banner" disabled={saving} onApply={setBanner} />
           <div aria-hidden="true" className="pointer-events-none relative flex flex-1 flex-col px-2 pt-2 pb-3 text-label select-none [--schedule-columns:64px_repeat(5,minmax(0,1fr))] sm:px-4 sm:[--schedule-columns:84px_repeat(5,minmax(0,1fr))]">
             <div className="grid h-[33px] shrink-0 grid-cols-(--schedule-columns) items-center border-b border-[#333]">
@@ -65,7 +65,7 @@ export default function OnboardingPage() {
                 <span key={day} className="text-sm font-bold text-white sm:text-base">{day}</span>
               ))}
             </div>
-            <div className="relative min-h-32 flex-1">
+            <div className="relative min-h-0 flex-1">
               <div className="absolute -inset-x-2 top-0 bottom-[calc(-2.25rem-clamp(88px,14dvh,120px))] grid grid-rows-6 bg-control-dark px-2 pt-1 sm:-inset-x-4 sm:px-4">
                 {["9:00 AM", "10:00 AM", "11:00 AM", "12:00 PM", "1:00 PM", "2:00 PM"].map((time) => (
                   <div key={time} className="grid grid-cols-(--schedule-columns)">

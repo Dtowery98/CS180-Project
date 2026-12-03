@@ -1,7 +1,4 @@
-// The onboarding top bar: the app's shared NavBar with its middle and right swapped out,
-// the same way the profile page swaps them in edit mode.
-//   Logo | step progress bars | (nothing)
-import NavBar from "@/components/navBar/navBar";
+import Logo from "@/components/logo";
 
 type OnboardingNavbarProps = {
   currentStep: number; // which step the user is on, starting at 1
@@ -13,13 +10,9 @@ export default function OnboardingNavbar({
   totalSteps = 5,
 }: OnboardingNavbarProps) {
   return (
-    <NavBar
-      // name/avatar only show in the default right side, which onboarding hides
-      name=""
-      avatarUrl={null}
-      // MIDDLE: progress bars instead of the search bar
-      center={
-        <ol
+    <header className="grid shrink-0 grid-cols-[56px_minmax(0,1fr)] items-center gap-3 sm:grid-cols-[1fr_minmax(0,520px)_1fr]">
+      <Logo className="w-14 sm:w-16" captionClassName="whitespace-nowrap text-[9px] text-label" />
+      <ol
           aria-label={`Step ${currentStep} of ${totalSteps}`}
           className="mx-auto flex w-full max-w-[740px] gap-2 sm:gap-[15px]"
         >
@@ -32,10 +25,7 @@ export default function OnboardingNavbar({
               }`}
             />
           ))}
-        </ol>
-      }
-      // RIGHT: hide inbox, profile chip and Log out
-      actions={<></>}
-    />
+      </ol>
+    </header>
   );
 }

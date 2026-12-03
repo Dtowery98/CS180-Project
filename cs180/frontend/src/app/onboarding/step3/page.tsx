@@ -53,7 +53,7 @@ export default function OnboardingPage() {
 
     return (
         <main className="flex h-dvh w-full flex-col overflow-hidden bg-background p-4 sm:px-8 sm:py-5">
-            <div className="w-full shrink-0 sm:h-10">
+            <div className="w-full shrink-0 pb-4">
                 <OnboardingNavbar currentStep={3} totalSteps={5} />
             </div>
             <section className="mx-auto flex min-h-0 w-full max-w-[690px] flex-1 flex-col items-center gap-2 text-center">
