@@ -106,6 +106,26 @@ describe("Authentication services", () => {
             expect(result.error).toBe("An account with this email already exists");
         });
 
+        test.each([
+            "student@gmail.com",
+            "student@ucr.edu.com",
+            "student@notucr.edu",
+            "@ucr.edu",
+            "two words@ucr.edu",
+        ])("rejects the non-UCR email %s", async (email) => {
+            const result = await signupService(auth, db, email, "newpassword123", "New Student");
+            expect(result.user).toBeNull();
+            expect(result.error).toBe("Please use your UCR email (ending in @ucr.edu)");
+        });
+
+        test("accepts a UCR email with capitals and spaces", async () => {
+            const result = await signupService(
+                auth, db, "  NewStudent2@UCR.EDU ", "newpassword123", "New Student"
+            );
+            expect(result.error).toBeNull();
+            expect(result.user).not.toBeNull();
+        });
+
         test("rejects a password shorter than 8 characters", async () => {
             const result = await signupService(
                 auth, db, "newstudent@ucr.edu", "short", "New Student"

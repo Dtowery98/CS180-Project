@@ -6,6 +6,7 @@ import Button from "@/components/ui/button";
 import { useRouter } from "next/navigation";
 import { useViewerData } from "@/components/viewerData/viewerData";
 import {signup} from "./actions";
+import { isUcrEmail, UCR_EMAIL_ERROR } from "@/services/auth/emailValidation";
 
 const SignUp = () => {
     const router = useRouter();
@@ -18,6 +19,12 @@ const SignUp = () => {
 
     const handleSignup = async () => {
         setError("");
+
+        // Instant feedback before calling the server (the server checks again).
+        if (email.trim() && !isUcrEmail(email)) {
+            setError(UCR_EMAIL_ERROR);
+            return;
+        }
 
         try {
             beginSignIn();
