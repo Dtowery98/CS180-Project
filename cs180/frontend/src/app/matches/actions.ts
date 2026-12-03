@@ -27,11 +27,45 @@ type Row = {
 
 // Other students ranked by how many hours you're both free
 export async function getFreeTimeMatches(): Promise<Match[]> {
-    const auth = createAuthProvider();
-    const db = createDatabase();
-
-    const user = await auth.getCurrentUser();
+    const user = await createAuthProvider().getCurrentUser();
     if (!user) return [];
+    const matches = await computeMatches(user.id);
+    // The fake backend only shows the top 10
+    return process.env.USE_FAKE_BACKEND === "true" ? matches.slice(0, 10) : matches;
+}
+
+// Only the people you're friends with, ranked the same way.
+// Friends with no saved classes still show up, with 0 shared hours.
+export async function getFriendMatches(): Promise<Match[]> {
+    const user = await createAuthProvider().getCurrentUser();
+    if (!user) return [];
+    try {
+        const [friends, matches] = await Promise.all([
+            createDatabase().getFriends(user.id),
+            computeMatches(user.id),
+        ]);
+        const byId = new Map(matches.map((match) => [match.id, match]));
+        return friends
+            .map((friend) => byId.get(friend.id) ?? {
+                id: friend.id,
+                full_name: friend.full_name,
+                avatar_url: friend.avatar_url,
+                banner_url: friend.banner_url ?? null,
+                sharedCourses: [],
+                sharedFreeHours: 0,
+                sharedFreeSlots: [],
+            })
+            .sort((a, b) => b.sharedFreeHours - a.sharedFreeHours);
+    } catch (error) {
+        console.error("getFriendMatches error:", error);
+        return [];
+    }
+}
+
+// Every other student, sorted by shared free hours (most first)
+async function computeMatches(userId: string): Promise<Match[]> {
+    const db = createDatabase();
+    const user = { id: userId };
 
     // Fake backend: use the fake profiles and schedules.
     if (process.env.USE_FAKE_BACKEND === "true") {
@@ -80,9 +114,7 @@ export async function getFreeTimeMatches(): Promise<Match[]> {
             });
         }
 
-        return matches
-            .sort((a, b) => b.sharedFreeHours - a.sharedFreeHours)
-            .slice(0, 10);
+        return matches.sort((a, b) => b.sharedFreeHours - a.sharedFreeHours);
     }
 
     // Supabase version

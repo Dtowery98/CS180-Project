@@ -1,5 +1,6 @@
 import {
   getFreeTimeMatches,
+  getFriendMatches,
   getMyProfile,
   getStudentSchedule,
 } from "@/app/matches/actions";
@@ -387,6 +388,77 @@ describe("matches actions", () => {
       mockCreateClient.mockResolvedValue(client);
 
       await expect(getFreeTimeMatches()).resolves.toEqual([]);
+    });
+  });
+
+  // ------------------------------------------------------------
+  // getFriendMatches
+  // ------------------------------------------------------------
+
+  describe("getFriendMatches", () => {
+    const mockGetFriends = jest.fn();
+
+    beforeEach(() => {
+      (createDatabase as jest.Mock).mockReturnValue({ getFriends: mockGetFriends });
+      mockGetFreeTimeSlots.mockImplementation((meetings) => {
+        const slots = Array.from({ length: 60 }, (_, index) => `slot-${index}`);
+        if (meetings.length > 0) slots.pop();
+        return new Set(slots);
+      });
+      const { client } = makeSupabaseMatchesClient({ data: [], error: null }, [
+        {
+          data: [
+            makeStudentSection("user-1", "CS180"),
+            makeStudentSection("friend-busy", "CS180", [makeMeeting("08:00:00")]),
+            makeStudentSection("friend-free", "MATH9A"),
+            makeStudentSection("stranger", "CS180"),
+          ],
+          error: null,
+        },
+      ]);
+      mockCreateClient.mockResolvedValue(client);
+      mockGetFriends.mockResolvedValue([
+        { id: "friend-busy", full_name: "Busy Friend", avatar_url: null, contacts: null },
+        { id: "friend-free", full_name: "Free Friend", avatar_url: null, contacts: null },
+        { id: "friend-no-classes", full_name: "New Friend", avatar_url: "/new.png", banner_url: "/b.png", contacts: null },
+      ]);
+    });
+
+    test("returns only friends, ranked by shared free hours", async () => {
+      const matches = await getFriendMatches();
+
+      expect(mockGetFriends).toHaveBeenCalledWith("user-1");
+      expect(matches.map((m) => m.id)).toEqual(["friend-free", "friend-busy", "friend-no-classes"]);
+      expect(matches[0]).toMatchObject({ sharedFreeHours: 60, sharedCourses: [] });
+      expect(matches[1]).toMatchObject({ sharedFreeHours: 59, sharedCourses: ["CS180"] });
+    });
+
+    test("includes friends with no saved classes at 0 shared hours", async () => {
+      const matches = await getFriendMatches();
+
+      expect(matches.at(-1)).toEqual({
+        id: "friend-no-classes",
+        full_name: "New Friend",
+        avatar_url: "/new.png",
+        banner_url: "/b.png",
+        sharedCourses: [],
+        sharedFreeHours: 0,
+        sharedFreeSlots: [],
+      });
+    });
+
+    test("returns an empty array when the user is not logged in", async () => {
+      mockGetCurrentUser.mockResolvedValue(null);
+
+      await expect(getFriendMatches()).resolves.toEqual([]);
+      expect(mockGetFriends).not.toHaveBeenCalled();
+    });
+
+    test("returns an empty array when loading friends fails", async () => {
+      mockGetFriends.mockRejectedValue(new Error("db down"));
+
+      await expect(getFriendMatches()).resolves.toEqual([]);
+      expect(consoleErrorSpy).toHaveBeenCalledWith("getFriendMatches error:", expect.any(Error));
     });
   });
 

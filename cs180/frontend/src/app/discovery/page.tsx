@@ -3,7 +3,8 @@ import { useEffect, useState } from "react";
 import BannerCalendar from "@/components/discovery/bannerCalendar";
 import DiscoveryCircle from "@/components/discovery/discoveryCircle";
 import NavBar from "@/components/navBar/navBar";
-import { getFreeTimeMatches, type Match } from "@/app/matches/actions";
+import { getFreeTimeMatches, getFriendMatches, type Match } from "@/app/matches/actions";
+import type { CircleView } from "@/components/discovery/discoveryCircle";
 import { getStudentSchedule, getMyProfile, getStudentClubs } from "@/app/matches/actions";
 import ClubsModal from "@/components/discovery/clubsModal";
 import { sectionsToEvents } from "@/utils/schedule";
@@ -15,14 +16,24 @@ import type { FriendStatus } from "@/services/types";
 export default function Discovery() {
     const [matches, setMatches] = useState<Match[]>([]);
     const [selectedId, setSelectedId] = useState<string | null>(null);
+    const [view, setView] = useState<CircleView>("forYou");
+    const [reloadKey, setReloadKey] = useState(0);
 
-    // Load your matches once; select the best one
+    // Load the people for the current tab (everyone, or just friends); select the best one
     useEffect(() => {
-        getFreeTimeMatches().then((results) => {
+        let cancelled = false;
+        const load = view === "friends" ? getFriendMatches : getFreeTimeMatches;
+        load().then((results) => {
+            if (cancelled) return;
             setMatches(results);
-            setSelectedId(results[0]?.id ?? null);
+            setSelectedId((current) =>
+                current !== null && results.some((m) => m.id === current) ? current : results[0]?.id ?? null
+            );
         });
-    }, []);
+        return () => {
+            cancelled = true;
+        };
+    }, [view, reloadKey]);
 
         const [schedule, setSchedule] = useState<SectionResult[]>([]);
     const [me, setMe] = useState<Profile | null>(null);
@@ -92,6 +103,7 @@ export default function Discovery() {
             return;
         }
         setFriendStatus(await getFriendStatus(selectedId)); // refresh the button
+        if (view === "friends") setReloadKey((key) => key + 1); // a new friend joins the list
     }
 
 
@@ -124,7 +136,7 @@ export default function Discovery() {
                     onAdd={handleAdd}
                     onClubsClick={() => setClubsOpen(true)}
                 />
-                                <DiscoveryCircle people={people} selectedId={selectedId} onSelect={setSelectedId} />
+                                <DiscoveryCircle people={people} selectedId={selectedId} onSelect={setSelectedId} view={view} onViewChange={setView} />
             </div>
 
             <ClubsModal

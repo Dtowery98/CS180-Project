@@ -118,3 +118,28 @@ test.each([13, 14, 15, 16, 17])("fills all gaps with selectable portraits when t
         window.IntersectionObserver = originalObserver;
     }
 });
+
+describe("For You / Friends toggle", () => {
+    test("is hidden when no view handler is given", () => {
+        render(<CircleWithSelection people={matches.slice(0, 3)} />);
+        expect(screen.queryByRole("tablist", { name: "Circle view" })).not.toBeInTheDocument();
+    });
+
+    test("switches views and marks the active tab", () => {
+        const onViewChange = jest.fn();
+        render(<DiscoveryCircle people={matches.slice(0, 3)} selectedId="1" onSelect={jest.fn()} view="forYou" onViewChange={onViewChange} />);
+
+        expect(screen.getByRole("tab", { name: "For You" })).toHaveAttribute("aria-selected", "true");
+        expect(screen.getByRole("tab", { name: "Friends" })).toHaveAttribute("aria-selected", "false");
+
+        fireEvent.click(screen.getByRole("tab", { name: "For You" }));
+        expect(onViewChange).not.toHaveBeenCalled();
+        fireEvent.click(screen.getByRole("tab", { name: "Friends" }));
+        expect(onViewChange).toHaveBeenCalledWith("friends");
+    });
+
+    test("shows an empty message when you have no friends yet", () => {
+        render(<DiscoveryCircle people={[]} selectedId={null} onSelect={jest.fn()} view="friends" onViewChange={jest.fn()} />);
+        expect(screen.getByText("No friends yet. Add people from For You!")).toBeInTheDocument();
+    });
+});
