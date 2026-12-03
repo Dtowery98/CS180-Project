@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { preload } from "react-dom";
 import type { Friend, FriendRequest } from "@/services/types";
 
-export type Viewer = { id: string; name: string; avatarUrl?: string | null; bannerUrl?: string | null };
+export type Viewer = { id: string; name: string; email?: string; avatarUrl?: string | null; bannerUrl?: string | null };
 export type InboxData = { viewerId: string; friends: Friend[]; requests: FriendRequest[] };
 type ImageField = "avatarUrl" | "bannerUrl";
 
