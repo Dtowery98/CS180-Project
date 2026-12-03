@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
+import { X } from "lucide-react";
 import ClassSearch from "@/components/classSearch/lazyClassSearch";
 import { useSavedSchedule } from "@/components/classSearch/useSavedSchedule";
 import AddConnection from "@/components/connections/connectionsModal";
@@ -89,22 +90,31 @@ export default function ProfileEditor({ viewer, name, onSaveName, onClose }: Pro
       onClick={(event) => {
         if (event.target === event.currentTarget) dismiss();
       }}
-      className="fixed inset-0 m-auto max-h-none w-[calc(100%-2rem)] max-w-[876px] overflow-visible bg-transparent text-foreground backdrop:bg-black/70"
+      className={`fixed inset-0 m-auto max-h-none w-[calc(100%-2rem)] overflow-visible bg-transparent text-foreground backdrop:bg-black/70 ${panel === "profile" ? "max-w-[836px]" : "max-w-[876px]"}`}
     >
       <div
         ref={activePanel}
-        className="panel-scrollbar max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-y-contain rounded-3xl bg-background sm:rounded-[36px]"
+        className={`panel-scrollbar max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-y-contain ${panel === "profile" ? "" : "rounded-3xl bg-background sm:rounded-[36px]"}`}
       >
-        {panel !== "connections" && (
+        {(panel === "clubs" || panel === "classes") && (
           <header className="flex items-center justify-between gap-3 px-4 pb-3 pt-4 sm:px-6 sm:pt-5">
             <h2 className="text-xl font-semibold sm:text-2xl">{titles[panel]}</h2>
             <button type="button" onClick={dismiss} disabled={saving} className={action}>
-              {panel === "profile" ? "Close" : "Back to profile"}
+              Back to profile
             </button>
           </header>
         )}
-        <div hidden={panel !== "profile"} className="px-3 pb-3 sm:px-5 sm:pb-5">
-          <div className="h-[clamp(410px,73dvh,660px)] [--frame-unit:0.9px]">
+        <div hidden={panel !== "profile"}>
+          <div className="relative h-[clamp(410px,73dvh,660px)] [--frame-unit:0.9px]">
+            <button
+              type="button"
+              aria-label="Close"
+              onClick={dismiss}
+              disabled={saving}
+              className="absolute right-3 top-3 z-30 grid size-10 cursor-pointer place-items-center rounded-full bg-black/70 text-white hover:bg-black/90 focus-visible:outline-2 disabled:opacity-50 sm:right-4"
+            >
+              <X className="size-5" aria-hidden="true" />
+            </button>
             <BannerCalendar
               name={name}
               avatarUrl={viewer.avatarUrl ?? "/Circular-visual-01.svg"}

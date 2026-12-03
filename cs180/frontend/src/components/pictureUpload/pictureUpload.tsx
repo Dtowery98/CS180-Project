@@ -265,7 +265,7 @@ export default function PictureUpload({ kind, disabled, onApply, overImage = fal
             <span className="absolute top-0 left-[47.5%] aspect-[312/344] w-[min(36.75%,27.56dvh)] -translate-x-1/2 bg-[url(/onboarding/profile/banner-symbol.svg)] bg-contain bg-no-repeat [mask-image:url(/onboarding/profile/banner-mask.svg)] [mask-size:100%_100%]" />
           )}
         </span>}
-        <span aria-hidden="true" className={`pointer-events-none absolute grid place-items-center transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 ${overImage && !isPhoto ? "right-3 top-3 size-10 rounded-full bg-black/65 [@media(hover:hover)]:opacity-70" : "inset-0 [@media(hover:hover)]:opacity-0"} ${overImage && isPhoto ? "bg-black/35" : ""}`}>
+        <span aria-hidden="true" className={`pointer-events-none absolute grid place-items-center transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 ${overImage && !isPhoto ? "right-[3.75rem] top-3 size-10 rounded-full bg-black/65 [@media(hover:hover)]:opacity-70 sm:right-16" : "inset-0 [@media(hover:hover)]:opacity-0"} ${overImage && isPhoto ? "bg-black/35" : ""}`}>
           <Icon className="size-6 text-white" />
         </span>
       </button>
