@@ -13,9 +13,12 @@ import { sendFriendRequest, acceptFriendRequest, getFriendStatus } from "@/app/f
 import type { FriendStatus } from "@/services/types";
 import LogoutButton from "@/components/logoutButton";
 import { Inbox } from "lucide-react";   // add near the other imports
+import FriendsModal from "@/components/friendList/friendsModal";
+
 
 export default function Discovery() {
-        const [matches, setMatches] = useState<Match[]>([]);
+    const [inboxOpen, setInboxOpen] = useState(false);
+    const [matches, setMatches] = useState<Match[]>([]);
     const [selectedId, setSelectedId] = useState<string | null>(null);
 
     // Load your matches once; select the best one
@@ -104,9 +107,15 @@ export default function Discovery() {
                 <SearchBar className="col-span-2 row-start-2 mx-auto max-w-md md:col-span-1 md:col-start-2 md:row-start-1 lg:max-w-[min(520px,calc(520*var(--frame-unit)))]" />
                 
                                               <div className="col-start-2 row-start-1 flex items-center gap-3 justify-self-end md:col-start-3">
-                    <Link href="/friends" aria-label="Inbox: friends and requests" title="Inbox: friends and requests" className="grid size-11 place-items-center rounded-full border border-white/10 bg-white/5 text-[#fafafa]">
+                    <button
+                        type="button"
+                        onClick={() => setInboxOpen(true)}
+                        aria-label="Inbox: friends and requests"
+                        title="Inbox: friends and requests"
+                        className="grid size-11 cursor-pointer place-items-center rounded-full border border-white/10 bg-white/5 text-[#fafafa]"
+                        >
                         <Inbox className="size-5" aria-hidden="true" />
-                    </Link>
+                    </button>
                     <Link href="/profile" className="inline-flex items-center gap-2.5 rounded-full border border-white/10 bg-white/5 py-1.5 pl-1.5 pr-3.5 shadow-[0_8px_24px_-8px_rgba(0,0,0,0.40)]">
                         <img src={me?.avatar_url ?? "/Circular-visual-01.svg"} alt="" className="size-9 shrink-0 rounded-full object-cover sm:size-11" />
                         <span className="whitespace-nowrap text-sm font-medium leading-none text-foreground sm:text-base">
@@ -128,6 +137,7 @@ export default function Discovery() {
                 />
                                 <DiscoveryCircle people={people} selectedId={selectedId} onSelect={setSelectedId} />
             </div>
+            {inboxOpen && <FriendsModal onClose={() => setInboxOpen(false)} />}
         </div>
     );
 }
