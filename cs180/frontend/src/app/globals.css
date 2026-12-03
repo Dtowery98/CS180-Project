@@ -35,6 +35,10 @@ body:has([data-login-page]) {
   background: #555454;
 }
 
+.panel-scrollbar[data-hide-thumb]::-webkit-scrollbar-thumb {
+  background: transparent;
+}
+
 .panel-scrollbar::-webkit-scrollbar-button {
   display: none;
 }
@@ -43,6 +47,10 @@ body:has([data-login-page]) {
   .panel-scrollbar {
     scrollbar-width: thin;
     scrollbar-color: #383737 transparent;
+  }
+
+  .panel-scrollbar[data-hide-thumb] {
+    scrollbar-color: transparent transparent;
   }
 }
 

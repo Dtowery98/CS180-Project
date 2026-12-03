@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
+import { useEffect, type ReactNode, type Ref } from "react";
 import Image from "next/image";
 import { AnimatePresence, motion, usePresence, useReducedMotion } from "motion/react";
 import { UserRoundCheck } from "lucide-react";
@@ -10,6 +10,7 @@ import type { FriendStatus } from "@/services/types";
 import { DISCOVERY_BANNER, DISCOVERY_FADE_SECONDS } from "./useDiscoveryPanel";
 
 type BannerCalendarProps = {
+    cardRef?: Ref<HTMLDivElement>;
     name: string | null;          // selected match's name (null = nobody yet)
     avatarUrl?: string | null;
     bannerUrl?: string | null;    // their banner 
@@ -55,7 +56,7 @@ function ImageLayer({ src, alt }: { src: string; alt: string }) {
     );
 }
 
-export default function BannerCalendar({ name, avatarUrl, bannerUrl, events, eventLayerKey, transitionScope, friendStatus = "none", loading = false, busy = false, hasSelection = false, onAdd, onClubsClick, editor }: BannerCalendarProps) {
+export default function BannerCalendar({ cardRef, name, avatarUrl, bannerUrl, events, eventLayerKey, transitionScope, friendStatus = "none", loading = false, busy = false, hasSelection = false, onAdd, onClubsClick, editor }: BannerCalendarProps) {
 
     // What the Add button says and whether it can be clicked
     const addLabel =
@@ -65,8 +66,8 @@ export default function BannerCalendar({ name, avatarUrl, bannerUrl, events, eve
         : "Add";
     const canClick = name !== null && onAdd !== undefined && (friendStatus === "none" || friendStatus === "incoming");
     return (
-        <div aria-busy={busy} className={`flex min-h-0 min-w-0 flex-col overflow-hidden rounded-3xl bg-calendar-surface lg:rounded-[calc(50*var(--frame-unit))] ${editor ? "h-full" : ""}`}>
-            <div className={`relative shrink-0 overflow-hidden [container-type:size] ${editor ? "h-[clamp(205px,35dvh,273px)]" : "h-[min(273px,45%)] lg:h-[calc(273*var(--frame-unit))]"}`}>
+        <div ref={cardRef} aria-busy={busy} className={`flex min-h-0 min-w-0 flex-col overflow-hidden rounded-3xl bg-calendar-surface lg:rounded-[calc(50*var(--frame-unit,0.9px))] ${editor ? "h-full" : ""}`}>
+            <div className="relative h-[min(273px,45%)] shrink-0 overflow-hidden [container-type:size] lg:h-[calc(273*var(--frame-unit,0.9px))]">
                 <div className="absolute inset-0 isolate">
                     <AnimatePresence key={transitionScope} initial={false}>
                         <ImageLayer key={bannerUrl ?? DISCOVERY_BANNER} src={bannerUrl ?? DISCOVERY_BANNER} alt="" />
@@ -77,14 +78,14 @@ export default function BannerCalendar({ name, avatarUrl, bannerUrl, events, eve
                     />
                 </div>
                 {editor?.banner}
-                <div className={`absolute left-[10px] top-[14%] isolate overflow-hidden rounded-full bg-white/10 ${editor ? "z-20 size-[min(37cqh,96px)]" : "size-[55cqh]"}`}>
+                <div className={`absolute left-[10px] top-[14%] isolate size-[55cqh] overflow-hidden rounded-full bg-white/10 ${editor ? "z-20 max-sm:size-[35cqh]" : ""}`}>
                     <AnimatePresence key={transitionScope} initial={false}>
                         {avatarUrl && <ImageLayer key={avatarUrl} src={avatarUrl} alt={name ?? ""} />}
                     </AnimatePresence>
                     {editor?.avatar}
                 </div>
                 {editor ? (
-                    <div className="absolute inset-x-3 bottom-3 z-20 sm:inset-x-5 sm:bottom-4">{editor.details}</div>
+                    <div className="absolute bottom-[6%] left-[min(22px,8cqh)] right-3 z-20">{editor.details}</div>
                 ) : (
                   <div className="absolute bottom-[6%] left-[min(22px,8cqh)]">
                     <button
@@ -117,7 +118,7 @@ export default function BannerCalendar({ name, avatarUrl, bannerUrl, events, eve
                 )}
             </div>
             <div className="relative min-h-0 flex-1 [color-scheme:dark]">
-                <Calendar fillHeight fitHours={Boolean(editor)} extraEvents={events} eventLayerKey={eventLayerKey} eventLayerScope={transitionScope} />
+                <Calendar fillHeight hideScrollbar={Boolean(editor)} extraEvents={events} eventLayerKey={eventLayerKey} eventLayerScope={transitionScope} />
                 {editor?.calendar}
             </div>
         </div>

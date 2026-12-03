@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type RefObject } from "react";
 import { Check, X } from "lucide-react";
 import ClassSearch from "@/components/classSearch/lazyClassSearch";
 import { useSavedSchedule } from "@/components/classSearch/useSavedSchedule";
@@ -20,6 +20,7 @@ type Panel = "profile" | "clubs" | "classes" | "connections";
 type ProfileEditorProps = {
   viewer: Viewer;
   name: string;
+  discoveryCardRef?: RefObject<HTMLDivElement | null>;
   onSaveName: (name: string) => void;
   onClose: () => void;
 };
@@ -33,7 +34,7 @@ const titles: Record<Panel, string> = {
 
 const action = "inline-flex min-h-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-control-border bg-control-dark px-3 text-sm font-semibold text-foreground disabled:opacity-50";
 
-export default function ProfileEditor({ viewer, name, onSaveName, onClose }: ProfileEditorProps) {
+export default function ProfileEditor({ viewer, name, discoveryCardRef, onSaveName, onClose }: ProfileEditorProps) {
   const [panel, setPanel] = useState<Panel>("profile");
   const [draftName, setDraftName] = useState(name);
   const [panelSaving, setPanelSaving] = useState(false);
@@ -44,6 +45,24 @@ export default function ProfileEditor({ viewer, name, onSaveName, onClose }: Pro
   const schedule = useSavedSchedule();
   const events = sectionsToEvents(schedule.savedSections ?? []);
   const saving = pictures.saving || schedule.saving || panelSaving;
+
+  useLayoutEffect(() => {
+    const source = discoveryCardRef?.current;
+    const modal = dialog.current;
+    if (!source || !modal) return;
+
+    const syncCardSize = () => {
+      const { width, height } = source.getBoundingClientRect();
+      if (!width || !height) return;
+      modal.style.setProperty("--profile-card-width", `${width}px`);
+      modal.style.setProperty("--profile-card-height", `${height}px`);
+    };
+
+    syncCardSize();
+    const observer = new ResizeObserver(syncCardSize);
+    observer.observe(source);
+    return () => observer.disconnect();
+  }, [discoveryCardRef]);
 
   useEffect(() => {
     const modal = dialog.current;
@@ -90,7 +109,7 @@ export default function ProfileEditor({ viewer, name, onSaveName, onClose }: Pro
       onClick={(event) => {
         if (event.target === event.currentTarget) dismiss();
       }}
-      className={`fixed inset-0 m-auto max-h-none w-[calc(100%-2rem)] overflow-visible bg-transparent text-foreground backdrop:bg-black/70 ${panel === "profile" ? "max-w-[700px] lg:w-[min(700px,53vw)]" : "max-w-[876px]"}`}
+      className={`fixed inset-0 m-auto max-h-none max-w-[calc(100%-2rem)] overflow-visible bg-transparent text-foreground backdrop:bg-black/70 ${panel === "profile" ? "w-[var(--profile-card-width,700px)]" : "w-[876px]"}`}
     >
       <div
         ref={activePanel}
@@ -104,8 +123,8 @@ export default function ProfileEditor({ viewer, name, onSaveName, onClose }: Pro
             </button>
           </header>
         )}
-        <div hidden={panel !== "profile"} className={panel === "profile" ? "flex h-[86dvh] flex-col sm:h-[min(82dvh,720px)]" : undefined}>
-          <div className="relative min-h-0 flex-1 [--frame-unit:0.9px]">
+        <div hidden={panel !== "profile"} className={panel === "profile" ? "flex max-h-[calc(100dvh-2rem)] flex-col" : undefined}>
+          <div className="relative h-[var(--profile-card-height,80dvh)] min-h-0 shrink">
             <button
               type="button"
               aria-label="Close"
@@ -127,9 +146,9 @@ export default function ProfileEditor({ viewer, name, onSaveName, onClose }: Pro
                 banner: <PictureUpload kind="banner" overImage disabled={pictures.saving} onApply={pictures.setBanner} />,
                 avatar: <PictureUpload kind="photo" overImage disabled={pictures.saving} onApply={pictures.setPhoto} />,
                 details: (
-                  <div className="grid max-w-[440px] gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <form
-                      className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2"
+                      className="grid w-full max-w-[240px] grid-cols-[minmax(0,1fr)_auto] items-center gap-2"
                       onSubmit={(event) => {
                         event.preventDefault();
                         const next = draftName.trim() || name;
