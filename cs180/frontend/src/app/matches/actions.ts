@@ -48,42 +48,16 @@ export async function getFreeTimeMatches(): Promise<Match[]> {
 
         if (!myEntry) return [];
 
-        const myMeetings: Meeting[] = myEntry.sections.flatMap((section) =>
-            section.meetings.map((meeting) => ({
-                days: meeting.days,
-                start_time: meeting.start_time,
-                end_time: meeting.end_time,
-            }))
-        );
-
-        const myBusy = busySlots(myMeetings);
+             // Same free-time helper the Supabase version uses
+        const myFree = [...getFreeTimeSlots(myEntry.sections.flatMap((section) => section.meetings))];
 
         const matches: Match[] = [];
 
         for (const entry of schedules) {
             if (entry.profile.id === user.id) continue;
 
-            const theirMeetings: Meeting[] = entry.sections.flatMap((section) =>
-                section.meetings.map((meeting) => ({
-                    days: meeting.days,
-                    start_time: meeting.start_time,
-                    end_time: meeting.end_time,
-                }))
-            );
-
-            const theirBusy = busySlots(theirMeetings);
-
-            const sharedFreeSlots: string[] = [];
-
-            for (const day of DAYS) {
-                for (let hour = FIRST_HOUR; hour < LAST_HOUR; hour++) {
-                    const slot = `${day}-${hour}`;
-
-                    if (!myBusy.has(slot) && !theirBusy.has(slot)) {
-                        sharedFreeSlots.push(slot);
-                    }
-                }
-            }
+            const theirFree = getFreeTimeSlots(entry.sections.flatMap((section) => section.meetings));
+            const sharedFreeSlots = myFree.filter((slot) => theirFree.has(slot));
 
             const myCourses = new Set(
                 myEntry.sections.map((section) => section.course_code)
