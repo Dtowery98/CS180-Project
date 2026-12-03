@@ -4,6 +4,7 @@ import { createClient } from "@/utils/supabase/server";
 import { createAuthProvider, createDatabase } from "@/services/providers";
 import type { Profile, SectionResult } from "@/services/types";
 import { getFreeTimeSlots, type ScheduleMeeting } from "@/utils/schedule";
+import { rankFriends } from "@/utils/rankFriends";
 
 const SECTION_PAGE_SIZE = 1000;
 
@@ -26,12 +27,12 @@ type Row = {
 };
 
 // Other students ranked by how many hours you're both free
-export async function getFreeTimeMatches(): Promise<Match[]> {
+export async function getFreeTimeMatches(includeAllFakeMatches = false): Promise<Match[]> {
     const user = await createAuthProvider().getCurrentUser();
     if (!user) return [];
     const matches = await computeMatches(user.id);
     // The fake backend only shows the top 10
-    return process.env.USE_FAKE_BACKEND === "true" ? matches.slice(0, 10) : matches;
+    return process.env.USE_FAKE_BACKEND === "true" && !includeAllFakeMatches ? matches.slice(0, 10) : matches;
 }
 
 // Only the people you're friends with, ranked the same way.
@@ -44,18 +45,7 @@ export async function getFriendMatches(): Promise<Match[]> {
             createDatabase().getFriends(user.id),
             computeMatches(user.id),
         ]);
-        const byId = new Map(matches.map((match) => [match.id, match]));
-        return friends
-            .map((friend) => byId.get(friend.id) ?? {
-                id: friend.id,
-                full_name: friend.full_name,
-                avatar_url: friend.avatar_url,
-                banner_url: friend.banner_url ?? null,
-                sharedCourses: [],
-                sharedFreeHours: 0,
-                sharedFreeSlots: [],
-            })
-            .sort((a, b) => b.sharedFreeHours - a.sharedFreeHours);
+        return rankFriends(friends, matches);
     } catch (error) {
         console.error("getFriendMatches error:", error);
         return [];

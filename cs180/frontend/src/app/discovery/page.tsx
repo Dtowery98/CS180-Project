@@ -5,7 +5,8 @@ import DiscoveryClient from "./discoveryClient";
 
 async function DiscoveryFeed() {
     await connection();
-    return <DiscoveryClient initialMatches={await getFreeTimeMatches()} />;
+    const matches = await getFreeTimeMatches(true);
+    return <DiscoveryClient initialMatches={matches} forYouLimit={process.env.USE_FAKE_BACKEND === "true" ? 10 : undefined} />;
 }
 
 export default function DiscoveryPage() {
