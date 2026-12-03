@@ -26,19 +26,22 @@ export class FakeDatabase implements IDatabase {
             id: "user-1",
             email: "student1@ucr.edu",
             full_name: "Alex Smith",
-            avatar_url: null
+            avatar_url: null,
+            banner_url: null
         },
         {
             id: "user-2",
             email: "student2@ucr.edu",
             full_name: "Jordan Lee",
-            avatar_url: null
+            avatar_url: null,
+            banner_url: null
         },
         {
             id: "user-3",
             email: "student3@ucr.edu",
             full_name: "Taylor Brown",
-            avatar_url: null
+            avatar_url: null,
+            banner_url: null
         }
     ];
     
