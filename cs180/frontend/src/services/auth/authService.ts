@@ -1,6 +1,7 @@
 import type { IAuthProvider } from "./IAuthProvider";
 import type { IDatabase } from "../database/IDatabase";
 import type { AuthResult } from "../types";
+import { isUcrEmail, UCR_EMAIL_ERROR } from "./emailValidation";
 
 export async function loginService(
     auth: IAuthProvider,
@@ -35,6 +36,13 @@ export async function signupService(
         return {
             user: null,
             error: "Please fill all fields"
+        };
+    }
+
+    if (!isUcrEmail(email)) {
+        return {
+            user: null,
+            error: UCR_EMAIL_ERROR
         };
     }
 
