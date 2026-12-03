@@ -1,4 +1,7 @@
-import Logo from "@/components/logo";
+// The onboarding top bar: the app's shared NavBar with its middle and right swapped out,
+// the same way the profile page swaps them in edit mode.
+//   Logo | step progress bars | (nothing)
+import NavBar from "@/components/navBar/navBar";
 
 type OnboardingNavbarProps = {
   currentStep: number; // which step the user is on, starting at 1
@@ -10,16 +13,15 @@ export default function OnboardingNavbar({
   totalSteps = 5,
 }: OnboardingNavbarProps) {
   return (
-    // The whole navbar: a row (flex) with 3 parts: logo | bars | spacer
-    <header className="flex w-full shrink-0 items-start pb-3">
-        
-      <Logo variant="compact" className="w-20 shrink-0 sm:w-[112px]" />
-
-      {/* MIDDLE: fills leftover space and centers the bars */}
-      <div className="flex min-w-0 flex-1 justify-center px-3 pt-2 sm:px-6">
+    <NavBar
+      // name/avatar only show in the default right side, which onboarding hides
+      name=""
+      avatarUrl={null}
+      // MIDDLE: progress bars instead of the search bar
+      center={
         <ol
           aria-label={`Step ${currentStep} of ${totalSteps}`}
-          className="flex w-full max-w-[740px] gap-2 sm:gap-[15px]"
+          className="mx-auto flex w-full max-w-[740px] gap-2 sm:gap-[15px]"
         >
           {Array.from({ length: totalSteps }, (_, i) => (
             <li
@@ -31,10 +33,9 @@ export default function OnboardingNavbar({
             />
           ))}
         </ol>
-      </div>
-
-      {/* RIGHT: invisible spacer, same width as the logo, keeps bars centered */}
-      <div className="w-20 shrink-0 sm:w-[112px]" aria-hidden="true" />
-    </header>
+      }
+      // RIGHT: hide inbox, profile chip and Log out
+      actions={<></>}
+    />
   );
 }

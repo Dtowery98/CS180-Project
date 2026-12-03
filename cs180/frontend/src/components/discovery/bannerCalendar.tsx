@@ -9,9 +9,10 @@ type BannerCalendarProps = {
     events: CalendarEvent[];      // their classes, ready for the calendar
     friendStatus?: FriendStatus;     // how you relate to this person
     onAdd?: () => void;              // clicked Add / Accept
-}; 
+    onClubsClick?: () => void;       // clicked Clubs (opens their clubs pop-up)
+};
 
-export default function BannerCalendar({ name, avatarUrl, events, friendStatus = "none", onAdd }: BannerCalendarProps) {
+export default function BannerCalendar({ name, avatarUrl, events, friendStatus = "none", onAdd, onClubsClick }: BannerCalendarProps) {
         // What the Add button says and whether it can be clicked
     const addLabel =
         friendStatus === "friends" ? "Friends"
@@ -51,8 +52,13 @@ export default function BannerCalendar({ name, avatarUrl, events, friendStatus =
                                                 <p className="text-[clamp(14px,13.2cqh,36px)] font-semibold leading-none text-white">
                             {name ?? "No matches yet"}
                         </p>
-                        <button type="button" className="h-[clamp(26px,16cqh,44px)] w-[clamp(68px,43cqh,116px)] shrink-0 rounded-full border border-control-border bg-control-dark text-[clamp(11px,6cqh,16px)] font-semibold text-[#fafafa]">
-                            Profile
+                        <button
+                            type="button"
+                            onClick={onClubsClick}
+                            disabled={name === null}
+                            className="h-[clamp(26px,16cqh,44px)] w-[clamp(68px,43cqh,116px)] shrink-0 cursor-pointer rounded-full border border-control-border bg-control-dark text-[clamp(11px,6cqh,16px)] font-semibold text-[#fafafa] disabled:cursor-default disabled:opacity-60"
+                        >
+                            Clubs
                         </button>
                     </div>
                 </div>

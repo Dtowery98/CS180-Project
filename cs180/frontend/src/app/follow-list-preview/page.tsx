@@ -1,5 +1,5 @@
 import type { FollowCardProps } from "@/components/friendList/FollowCard";
-import FollowList from "@/components/friendList/friendList";
+import { FollowListPanel } from "@/components/friendList/friendList";
 
 const profiles = [
   { id: "john-doe", name: "john doe", avatar: "01", banner: "minecraft-cat.jpg" },
@@ -25,5 +25,5 @@ function buildFollowCards(people: readonly (typeof profiles)[number][]): FollowC
 const cards = buildFollowCards(profiles);
 
 export default function FollowListPreview() {
-  return <FollowList cards={cards} />;
+  return <FollowListPanel cards={cards} />;
 }
