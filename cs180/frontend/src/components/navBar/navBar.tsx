@@ -1,14 +1,15 @@
 "use client";
 // The app's top bar, shared by every signed-in page:
-//   Logo | SearchBar | inbox button + your photo/name chip + Log out
+//   Logo | SearchBar | inbox button + account menu
 // Pages can swap the middle (`center`) or right side (`actions`), e.g. the profile page in edit mode.
 // The inbox button opens the FriendList modal, which this component owns.
-import { useState, type ReactNode } from "react";
+import { useRef, useState, useTransition, type ReactNode } from "react";
+import { Menu } from "@base-ui/react/menu";
 import Link from "next/link";
-import { Inbox } from "lucide-react";
+import { Inbox, LogOutIcon, UserIcon } from "lucide-react";
+import { logout } from "@/app/login/actions";
 import Logo from "@/components/logo";
 import SearchBar from "@/components/ui/searchBar";
-import LogoutButton from "@/components/logoutButton";
 import FriendList from "@/components/friendList/friendList";
 import ProfileEditor from "@/components/profilePage/profileEditor";
 import ProfileAvatar from "@/components/viewerData/profileAvatar";
@@ -20,8 +21,71 @@ type NavBarProps = {
   onSearch?: (query: string) => void;
   onQueryChange?: (query: string) => void;
   center?: ReactNode; // replaces the search bar, or hides it when null
-  actions?: ReactNode; // replaces inbox + profile chip + Log out
+  actions?: ReactNode; // replaces the inbox and account menu
 };
+
+const menuItemClassName = "flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm outline-none data-highlighted:bg-white/10 data-disabled:cursor-default data-disabled:opacity-50 [&_svg]:size-4";
+
+function AccountMenu({ name, avatarUrl, onEdit }: Pick<NavBarProps, "name" | "avatarUrl"> & { onEdit: () => void }) {
+  const { viewer, clearViewer } = useViewerData();
+  const [isLoggingOut, startTransition] = useTransition();
+  const trigger = useRef<HTMLElement>(null);
+  const editRequested = useRef(false);
+
+  function handleLogout() {
+    clearViewer();
+    startTransition(async () => {
+      await logout();
+    });
+  }
+
+  return (
+    <Menu.Root onOpenChangeComplete={(open) => {
+      if (open || !editRequested.current) return;
+      editRequested.current = false;
+      trigger.current?.focus();
+      onEdit();
+    }}>
+      <Menu.Trigger
+        ref={trigger}
+        aria-label="Open account menu"
+        className="grid size-11 cursor-pointer place-items-center rounded-full hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring data-popup-open:bg-white/10"
+      >
+        <ProfileAvatar url={avatarUrl} className="size-9" />
+      </Menu.Trigger>
+      <Menu.Portal>
+        <Menu.Positioner align="end" sideOffset={6} className="z-50">
+          <Menu.Popup
+            className="w-56 rounded-lg border border-white/10 p-1 text-foreground shadow-lg outline-none"
+            style={{ backgroundColor: "var(--dropdown, #242424)" }}
+          >
+            <Menu.Group>
+              <Menu.GroupLabel className="flex flex-col gap-1 px-2 py-1.5 font-normal">
+                <p className="wrap-break-word text-sm leading-none font-medium">{name || "My account"}</p>
+                {viewer?.email && <p className="wrap-break-word text-xs leading-none text-label">{viewer.email}</p>}
+              </Menu.GroupLabel>
+              <Menu.Separator className="my-1 h-px bg-white/10" />
+              <Menu.Item
+                disabled={!viewer || isLoggingOut}
+                closeOnClick
+                onClick={() => { editRequested.current = true; }}
+                className={menuItemClassName}
+              >
+                <UserIcon aria-hidden="true" />
+                Edit profile
+              </Menu.Item>
+            </Menu.Group>
+            <Menu.Separator className="my-1 h-px bg-white/10" />
+            <Menu.Item disabled={isLoggingOut} onClick={handleLogout} className={`${menuItemClassName} text-red-400`}>
+              <LogOutIcon aria-hidden="true" />
+              Log out
+            </Menu.Item>
+          </Menu.Popup>
+        </Menu.Positioner>
+      </Menu.Portal>
+    </Menu.Root>
+  );
+}
 
 export default function NavBar({ name, avatarUrl, onSearch, onQueryChange, center, actions }: NavBarProps) {
   const { viewer } = useViewerData();
@@ -67,25 +131,7 @@ export default function NavBar({ name, avatarUrl, onSearch, onQueryChange, cente
               >
                 <Inbox className="size-5" aria-hidden="true" />
               </button>
-              <button
-                type="button"
-                aria-label="Edit profile"
-                aria-haspopup="dialog"
-                aria-expanded={profileOpen}
-                title="Edit profile"
-                disabled={!viewer}
-                onClick={(event) => {
-                  event.currentTarget.focus();
-                  setProfileFor(viewer?.id ?? null);
-                }}
-                className="inline-flex cursor-pointer items-center gap-2.5 rounded-full border border-white/10 bg-white/5 py-1.5 pl-1.5 pr-3.5 shadow-[0_8px_24px_-8px_rgba(0,0,0,0.40)] disabled:cursor-default"
-              >
-                <ProfileAvatar url={avatarUrl} className="size-9 shrink-0 sm:size-11" />
-                <span className="whitespace-nowrap text-sm font-medium leading-none text-foreground sm:text-base">
-                  {displayName || <span aria-hidden="true" className="block h-3 w-16 rounded bg-white/10" />}
-                </span>
-              </button>
-              <LogoutButton />
+              <AccountMenu name={displayName} avatarUrl={avatarUrl} onEdit={() => setProfileFor(viewer?.id ?? null)} />
             </>
           )}
         </div>

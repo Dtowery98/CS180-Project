@@ -13,6 +13,7 @@ async function readViewer(): Promise<Viewer | null> {
         return {
             id: user.id,
             name: profile?.full_name ?? "",
+            email: user.email,
             avatarUrl: profile === undefined ? undefined : profile?.avatar_url ?? null,
             bannerUrl: profile === undefined ? undefined : profile?.banner_url ?? null,
         };

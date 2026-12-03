@@ -36,16 +36,21 @@ beforeEach(() => {
   jest.mocked(saveMyContacts).mockResolvedValue({});
 });
 
-function openProfile() {
+async function chooseEditProfile(trigger: HTMLElement) {
+  fireEvent.click(trigger);
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Edit profile" }));
+  await screen.findByRole("dialog", { name: "Edit profile" });
+}
+
+async function openProfile() {
   render(
     <ViewerDataProvider>
       <ViewerSeed viewer={{ id: "user-1", name: "Alex Smith", avatarUrl: "/alex.png", bannerUrl: null }} />
       <NavBar name="Alex Smith" avatarUrl="/alex.png" />
     </ViewerDataProvider>,
   );
-  const trigger = screen.getByRole("button", { name: "Edit profile" });
-  trigger.focus();
-  fireEvent.click(trigger);
+  const trigger = screen.getByRole("button", { name: "Open account menu" });
+  await chooseEditProfile(trigger);
   return trigger;
 }
 
@@ -58,8 +63,8 @@ test("the former profile route is blank", () => {
   expect(screen.getByRole("main")).toBeEmptyDOMElement();
 });
 
-test("the avatar opens the editor, and a saved name is shown when it reopens", async () => {
-  const trigger = openProfile();
+test("Edit profile opens the editor, and a saved name is shown when it reopens", async () => {
+  const trigger = await openProfile();
   await waitFor(() => expect(currentPanel().getByText("Weekly schedule").closest("[aria-busy]"))
     .toHaveAttribute("aria-busy", "false"));
   expect(currentPanel().getByRole("textbox", { name: "Display name" })).toHaveValue("Alex Smith");
@@ -73,15 +78,17 @@ test("the avatar opens the editor, and a saved name is shown when it reopens", a
   fireEvent.click(currentPanel().getByRole("button", { name: "Close" }));
 
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  expect(trigger).toHaveTextContent("Alexa");
   expect(trigger).toHaveFocus();
   fireEvent.click(trigger);
+  expect(await screen.findByText("Alexa")).toBeInTheDocument();
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Edit profile" }));
+  await screen.findByRole("dialog", { name: "Edit profile" });
   expect(currentPanel().getByRole("textbox", { name: "Display name" })).toHaveValue("Alexa");
   await waitFor(() => expect(getMySections).toHaveBeenCalledTimes(2));
 });
 
 test("opens with saved club selections and can save an empty selection", async () => {
-  openProfile();
+  await openProfile();
   fireEvent.click(currentPanel().getByRole("button", { name: "Add clubs" }));
   const clubs = currentPanel("Add clubs");
   const chess = await clubs.findByRole("button", { name: "Chess Club" });
@@ -94,7 +101,7 @@ test("opens with saved club selections and can save an empty selection", async (
 
 test("a failed club load disables saving until retry succeeds", async () => {
   jest.mocked(getMyClubIds).mockRejectedValueOnce(new Error("offline"));
-  openProfile();
+  await openProfile();
   fireEvent.click(currentPanel().getByRole("button", { name: "Add clubs" }));
   const clubs = currentPanel("Add clubs");
   expect(await clubs.findByRole("alert")).toHaveTextContent("Couldn't load your clubs.");
@@ -105,7 +112,7 @@ test("a failed club load disables saving until retry succeeds", async () => {
 
 test("a failed club save keeps the draft and Escape returns to its trigger", async () => {
   jest.mocked(saveMyClubs).mockResolvedValueOnce({ error: "Couldn't save your clubs." });
-  const trigger = openProfile();
+  const trigger = await openProfile();
   const clubTrigger = currentPanel().getByRole("button", { name: "Add clubs" });
   fireEvent.click(clubTrigger);
   const clubs = currentPanel("Add clubs");
@@ -120,7 +127,7 @@ test("a failed club save keeps the draft and Escape returns to its trigger", asy
 });
 
 test("Add connection reuses the prefilled form and returns to the card on save", async () => {
-  openProfile();
+  await openProfile();
   const connectionTrigger = currentPanel().getByRole("button", { name: "Add connection" });
   fireEvent.click(connectionTrigger);
   const connections = currentPanel("Connections");
@@ -141,7 +148,7 @@ test("a failed second upload can be retried without re-uploading the saved photo
     .mockResolvedValueOnce({ ok: true, json: async () => ({ viewerId: "user-1", url: "/new-banner.png" }) });
   globalThis.fetch = fetchMock;
   try {
-    openProfile();
+    await openProfile();
     fireEvent.click(currentPanel().getByRole("button", { name: "Edit photo" }));
     fireEvent.click(currentPanel().getByRole("button", { name: "Edit banner" }));
     fireEvent.click(currentPanel().getByRole("button", { name: "Save photos" }));
