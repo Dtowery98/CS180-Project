@@ -45,8 +45,7 @@ describe("Fake Database", () => {
                 avatar_url: null,
                 id: "user-1",
                 email: "another@ucr.edu",
-                full_name: "Another Student",
-                avatar_url: null
+                full_name: "Another Student"
             })
         ).rejects.toThrow("Profile already exists");
     });
