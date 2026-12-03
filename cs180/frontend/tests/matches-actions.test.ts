@@ -195,6 +195,7 @@ describe("matches actions", () => {
           id: "user-2",
           full_name: "Jordan",
           avatar_url: null,
+          banner_url: null,
           sharedCourses: ["CS 180", "MATH 9A"],
           sharedFreeHours: 2,
           sharedFreeSlots: ["08:00", "09:00"],
@@ -203,6 +204,7 @@ describe("matches actions", () => {
           id: "user-3",
           full_name: "Taylor",
           avatar_url: "taylor.png",
+          banner_url: null,
           sharedCourses: [],
           sharedFreeHours: 1,
           sharedFreeSlots: ["08:00"],
@@ -218,7 +220,7 @@ describe("matches actions", () => {
 
     test("returns no matches when the logged-in user's profile is missing", async () => {
       mockGetAllProfiles.mockResolvedValue([
-        { id: "user-2", full_name: "Jordan", avatar_url: null },
+        { id: "user-2", full_name: "Jordan", avatar_url: null, banner_url: null },
       ]);
       mockGetMySections.mockResolvedValue([]);
 
@@ -441,6 +443,7 @@ describe("matches actions", () => {
         id: "user-1",
         full_name: "Alex",
         avatar_url: null,
+        banner_url: null
       };
       mockGetProfile.mockResolvedValue(profile);
 
