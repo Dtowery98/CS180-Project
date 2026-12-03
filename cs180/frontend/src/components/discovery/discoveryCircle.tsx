@@ -157,10 +157,11 @@ type DiscoveryCircleProps = CircleProps & {
     feedVersion?: number;
     loading?: boolean;
     onRevealMore?: () => void;
+    onFriendsLoadRetry?: () => void;
 };
 
 export default function DiscoveryCircle({
-    people, selectedId, onSelect, onHover, view = "forYou", onViewChange, feedVersion = 0, loading = false, onRevealMore,
+    people, selectedId, onSelect, onHover, view = "forYou", onViewChange, feedVersion = 0, loading = false, onRevealMore, onFriendsLoadRetry,
 }: DiscoveryCircleProps) {
     const reducedMotion = Boolean(useReducedMotion());
     const peopleById = new Map(people.map((person) => [person.id, person]));
@@ -309,6 +310,12 @@ export default function DiscoveryCircle({
                 )}
                 <div className="flex min-h-0 flex-1 items-start justify-center [container-type:size]">
                     <div className="@container relative aspect-[471/555] w-[min(100%,84.86cqh)] overflow-hidden rounded-[min(50px,8cqh)] border border-field-border bg-circle-surface">
+                        {onFriendsLoadRetry && (
+                            <div className="absolute inset-0 z-10 grid place-content-center gap-2 px-4 text-center text-sm text-label">
+                                <p role="status">Couldn&apos;t load your friends.</p>
+                                <button type="button" onClick={onFriendsLoadRetry} className="underline">Retry</button>
+                            </div>
+                        )}
                         {view === "friends" && !loading && uniquePeople.length === 0 && (
                             <p className="absolute inset-0 flex items-center justify-center px-[10cqw] text-center text-[clamp(13px,4.5cqw,20px)] text-label">
                                 No friends yet. Add people from For You!

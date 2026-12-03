@@ -2,6 +2,8 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import DiscoveryClient from "@/app/discovery/discoveryClient";
 import { acceptFriendRequest, getFriendStatus, sendFriendRequest } from "@/app/friends/actions";
 import { getFreeTimeMatches } from "@/app/matches/actions";
+import { useInboxData } from "@/components/viewerData/viewerData";
+import type { CircleView } from "@/components/discovery/discoveryCircle";
 
 jest.mock("../src/app/friends/actions", () => ({
     acceptFriendRequest: jest.fn(),
@@ -19,16 +21,23 @@ jest.mock("../src/components/discovery/clubsModal", () => () => null);
 jest.mock("../src/components/ui/calendar", () => () => null);
 jest.mock("../src/components/discovery/discoveryCircle", () => ({
     __esModule: true,
-    default: ({ onSelect }: { onSelect: (id: string) => void }) => (
+    default: ({ onSelect, onViewChange, people }: {
+        onSelect: (id: string) => void;
+        onViewChange: (view: CircleView) => void;
+        people: { name: string; sharedFreeHours: number }[];
+    }) => (
         <>
             <button type="button" onClick={() => onSelect("student-2")}>Select other student</button>
             <button type="button" onClick={() => onSelect("student-3")}>Select third student</button>
+            <button type="button" onClick={() => onViewChange("forYou")}>For You tab</button>
+            <button type="button" onClick={() => onViewChange("friends")}>Friends tab</button>
+            <output aria-label="Visible matches">{people.map((person) => `${person.name}: ${person.sharedFreeHours}`).join(", ")}</output>
         </>
     ),
 }));
 jest.mock("../src/components/viewerData/viewerData", () => {
     const data = { viewer: { id: "viewer" }, loadInbox: jest.fn(), invalidateInbox: jest.fn() };
-    return { useViewerData: () => data };
+    return { useViewerData: () => data, useInboxData: jest.fn() };
 });
 
 const originalFetch = global.fetch;
@@ -42,9 +51,35 @@ beforeEach(() => {
     global.fetch = mockFetch;
     mockFetch.mockReset().mockResolvedValue(emptySchedule);
     jest.mocked(getFriendStatus).mockReset().mockResolvedValue("none");
+    jest.mocked(useInboxData).mockReturnValue({ inbox: null, inboxError: null });
 });
 
 afterEach(() => { global.fetch = originalFetch; });
+
+test("switches between the server ranking and cached friends without fetching another ranking", async () => {
+    const ranked = initialMatches.map((match) => match.id === "student-3" ? { ...match, sharedFreeHours: 4 } : match);
+    jest.mocked(useInboxData).mockReturnValue({
+        inbox: {
+            viewerId: "viewer",
+            requests: [],
+            friends: [
+                { id: "without-classes", full_name: "No saved classes", avatar_url: null, contacts: null },
+                { id: "student-3", full_name: "student-3", avatar_url: null, contacts: null },
+            ],
+        },
+        inboxError: null,
+    });
+    render(<DiscoveryClient initialMatches={ranked} forYouLimit={2} />);
+    const visible = screen.getByLabelText("Visible matches");
+    expect(visible).toHaveTextContent("student-1: 0, student-2: 0");
+
+    fireEvent.click(screen.getByRole("button", { name: "Friends tab" }));
+    expect(visible).toHaveTextContent("student-3: 4, No saved classes: 0");
+    fireEvent.click(screen.getByRole("button", { name: "For You tab" }));
+    expect(visible).toHaveTextContent("student-1: 0, student-2: 0");
+    expect(getFreeTimeMatches).not.toHaveBeenCalled();
+    await screen.findByText("student-1");
+});
 
 test("Add shows Requested before the server responds and rolls back on failure", async () => {
     let finish!: (result: { error: string }) => void;

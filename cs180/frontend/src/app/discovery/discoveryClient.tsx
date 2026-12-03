@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import BannerCalendar from "@/components/discovery/bannerCalendar";
 import DiscoveryCircle from "@/components/discovery/discoveryCircle";
 import NavBar from "@/components/navBar/navBar";
-import { getFreeTimeMatches, getFriendMatches, type Match } from "@/app/matches/actions";
+import type { Match } from "@/app/matches/actions";
 import type { CircleView } from "@/components/discovery/discoveryCircle";
 import { getStudentClubs } from "@/app/matches/actions";
 import ClubsModal from "@/components/discovery/clubsModal";
@@ -12,36 +12,25 @@ import type { FriendStatus } from "@/services/types";
 import DiscoverySearch from "@/components/discovery/discoverySearch";
 import { getStudentIdsFor } from "./actions";
 import type { DiscoveryFilter } from "@/services/types";
-import { useViewerData } from "@/components/viewerData/viewerData";
+import { useInboxData, useViewerData } from "@/components/viewerData/viewerData";
 import { useDiscoveryPanel } from "@/components/discovery/useDiscoveryPanel";
+import { rankFriends } from "@/utils/rankFriends";
 
 const MATCH_BATCH_SIZE = 24;
+const NO_MATCHES: Match[] = [];
 
-export default function DiscoveryClient({ initialMatches }: { initialMatches: Match[] }) {
+export default function DiscoveryClient({ initialMatches, forYouLimit }: { initialMatches: Match[]; forYouLimit?: number }) {
     const { viewer, loadInbox, invalidateInbox } = useViewerData();
-    const [tabMatches, setTabMatches] = useState<Match[] | null>();
-    const hasChangedTab = tabMatches !== undefined;
-    const matches = tabMatches === undefined ? initialMatches : tabMatches;
+    const { inbox, inboxError } = useInboxData();
+    const viewerId = viewer?.id;
+    const cachedFriends = viewerId && inbox?.viewerId === viewerId ? inbox.friends : undefined;
+    const forYouMatches = useMemo(() => forYouLimit === undefined ? initialMatches : initialMatches.slice(0, forYouLimit), [initialMatches, forYouLimit]);
     const [preferredId, setPreferredId] = useState<string | null>(null);
     const [view, setView] = useState<CircleView>("forYou");
-    const [reloadKey, setReloadKey] = useState(0);
-    const friendsReloadKey = view === "friends" ? reloadKey : 0;
+    const friendMatches = useMemo(() => cachedFriends ? rankFriends(cachedFriends, initialMatches) : null, [cachedFriends, initialMatches]);
+    const matches = view === "friends" ? friendMatches ?? (viewer === null ? NO_MATCHES : null) : forYouMatches;
     const [visibleCount, setVisibleCount] = useState(MATCH_BATCH_SIZE);
     const [feedVersion, setFeedVersion] = useState(0);
-
-    // The server provides the initial ranking. Fetch again only after a tab change.
-    useEffect(() => {
-        if (!hasChangedTab) return;
-        let cancelled = false;
-        const load = view === "friends" ? getFriendMatches : getFreeTimeMatches;
-        load().then((results) => {
-            if (cancelled) return;
-            setTabMatches(results);
-        });
-        return () => {
-            cancelled = true;
-        };
-    }, [view, friendsReloadKey, hasChangedTab]);
 
     function resetVisibleMatches() {
         setClubsOpenFor(null);
@@ -50,7 +39,6 @@ export default function DiscoveryClient({ initialMatches }: { initialMatches: Ma
     }
 
     function changeView(next: CircleView) {
-        setTabMatches(null);
         setView(next);
         resetVisibleMatches();
     }
@@ -86,13 +74,11 @@ export default function DiscoveryClient({ initialMatches }: { initialMatches: Ma
 
     const { displayed, pending, failed, retry, hover, cancelHover } = useDiscoveryPanel(viewer?.id, selected, loading);
     const canInteract = Boolean(displayed && displayed.person.id === selectedId);
-    const canPrefetchInbox = Boolean(viewer && matches !== null);
-
     useEffect(() => {
-        if (!canPrefetchInbox) return;
-        const timer = window.setTimeout(() => loadInbox(true), 0);
+        if (!viewerId) return;
+        const timer = window.setTimeout(() => loadInbox(view === "forYou"), 0);
         return () => window.clearTimeout(timer);
-    }, [canPrefetchInbox, loadInbox, viewer?.id]);
+    }, [loadInbox, view, viewerId]);
 
     // The selected person's clubs, for the Clubs pop-up
     // (studentId = whose clubs these are; still loading while it isn't the selected person)
@@ -168,7 +154,7 @@ export default function DiscoveryClient({ initialMatches }: { initialMatches: Ma
         const confirmed = await getFriendStatus(selectedId).catch(() => optimisticStatus);
         updateFriendStatus(relationshipKey, confirmed);
         pendingFriendUpdates.current.delete(relationshipKey);
-        if (confirmed === "friends") setReloadKey((key) => key + 1);
+        if (confirmed === "friends") loadInbox();
     }
 
 
@@ -220,6 +206,7 @@ export default function DiscoveryClient({ initialMatches }: { initialMatches: Ma
                     onViewChange={changeView}
                     feedVersion={feedVersion}
                     loading={loading}
+                    onFriendsLoadRetry={view === "friends" && !cachedFriends && inboxError ? () => loadInbox() : undefined}
                     onRevealMore={visibleCount < shown.length ? revealMore : undefined}
                 />
             </div>
