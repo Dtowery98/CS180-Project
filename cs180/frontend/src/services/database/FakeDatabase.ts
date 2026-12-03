@@ -492,6 +492,23 @@ export class FakeDatabase implements IDatabase {
             .sort((a, b) => a.name.localeCompare(b.name));
     }
 
+    async getStudentIdsInCourse(courseCode: string): Promise<string[]> {
+        const ids: string[] = [];
+        for (const profile of this.profiles) {
+            const sections = await this.getMySections(profile.id);
+            if (sections.some((s) => s.course_code === courseCode)) ids.push(profile.id);
+        }
+        return ids;
+    }
+
+    async getStudentIdsInClub(clubId: number): Promise<string[]> {
+        const ids: string[] = [];
+        for (const profile of this.profiles) {
+            if ((await this.getMyClubIds(profile.id)).includes(clubId)) ids.push(profile.id);
+        }
+        return ids;
+    }
+
     async getMyClubIds(userId: string): Promise<number[]> {
         return this.studentClubs
             .filter(row => row.student_id === userId)

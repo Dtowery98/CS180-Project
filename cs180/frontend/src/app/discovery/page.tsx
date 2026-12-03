@@ -11,6 +11,9 @@ import { sectionsToEvents } from "@/utils/schedule";
 import type { Profile, SectionResult } from "@/services/types";
 import { sendFriendRequest, acceptFriendRequest, getFriendStatus } from "@/app/friends/actions";
 import type { FriendStatus } from "@/services/types";
+import DiscoverySearch from "@/components/discovery/discoverySearch";
+import { getStudentIdsFor } from "./actions";
+import type { DiscoveryFilter } from "@/services/types";
 
 
 export default function Discovery() {
@@ -34,6 +37,25 @@ export default function Discovery() {
             cancelled = true;
         };
     }, [view, reloadKey]);
+
+    // Search filter: a class or club, and the ids of the students who have it
+    const [filter, setFilter] = useState<DiscoveryFilter | null>(null);
+    const [filterIds, setFilterIds] = useState<Set<string> | null>(null);
+
+    async function changeFilter(next: DiscoveryFilter | null) {
+        setFilter(next);
+        if (!next) {
+            setFilterIds(null);                         // cleared: everyone again
+            setSelectedId(matches[0]?.id ?? null);
+            return;
+        }
+        const ids = new Set(await getStudentIdsFor(next));
+        setFilterIds(ids);
+        setSelectedId(matches.find((m) => ids.has(m.id))?.id ?? null);   // select the best one who has it
+    }
+
+    // The matches the circle shows (all of them, or only people with the picked class/club)
+    const shown = filterIds ? matches.filter((m) => filterIds.has(m.id)) : matches;
 
         const [schedule, setSchedule] = useState<SectionResult[]>([]);
     const [me, setMe] = useState<Profile | null>(null);
@@ -115,7 +137,7 @@ export default function Discovery() {
     const selected = matches.find((m) => m.id === selectedId) ?? null;
 
     // Shape the matches the way the circle wants them
-    const people = matches.map((m) => ({
+    const people = shown.map((m) => ({
         id: m.id,
         name: m.full_name,
         avatarUrl: m.avatar_url,
@@ -124,7 +146,9 @@ export default function Discovery() {
     }));
     return (
         <div className="flex h-dvh w-full flex-col overflow-hidden bg-background px-4 py-3 sm:px-8 lg:px-[3.25vw] lg:pb-[calc(14*var(--frame-unit))] lg:pt-[calc(11*var(--frame-unit))] lg:[--frame-unit:min(0.069444vw,0.097656dvh)]">
-            <NavBar name={me?.full_name ?? ""} avatarUrl={me?.avatar_url ?? null} />
+            <NavBar name={me?.full_name ?? ""} avatarUrl={me?.avatar_url ?? null}
+                center={<DiscoverySearch filter={filter} count={shown.length} onChange={changeFilter} />}
+            />
 
             <div className="mx-auto mt-3 grid min-h-0 w-full flex-1 grid-rows-[minmax(0,1.2fr)_minmax(0,1fr)] gap-3 lg:mt-[calc(17*var(--frame-unit))] lg:max-w-[calc(1220px+12*var(--frame-unit))] lg:grid-cols-[minmax(0,70fr)_minmax(0,52fr)] lg:grid-rows-[minmax(0,1fr)] lg:gap-[calc(12*var(--frame-unit))]">
                                               <BannerCalendar

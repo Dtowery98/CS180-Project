@@ -61,5 +61,7 @@ export interface IDatabase {
     getAllClubs(): Promise<Club[]>;
     getClubOptions(): Promise<ClubOption[]>;
     getMyClubIds(userId: string): Promise<number[]>;
+    getStudentIdsInCourse(courseCode: string): Promise<string[]>;
+    getStudentIdsInClub(clubId: number): Promise<string[]>;
     setMyClubs(userId: string, clubIds: number[]): Promise<void>;
 }

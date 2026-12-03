@@ -347,6 +347,29 @@ export class SupabaseDatabase implements IDatabase {
         return data.map(club => ({ id: club.id, name: club.name.trim() }));
     }
 
+    // Everyone taking this course (any section of it)
+    async getStudentIdsInCourse(courseCode: string): Promise<string[]> {
+        const supabase = await createClient();
+        const { data, error } = await supabase
+            .from("student_sections")
+            .select("student_id, sections!inner ( course_code )")
+            .eq("sections.course_code", courseCode);
+        if (error) throw error;
+        // A student with a lecture + lab shows up twice, so remove duplicates
+        return [...new Set(data.map((row) => row.student_id))];
+    }
+
+    // Everyone in this club
+    async getStudentIdsInClub(clubId: number): Promise<string[]> {
+        const supabase = await createClient();
+        const { data, error } = await supabase
+            .from("student_clubs")
+            .select("student_id")
+            .eq("club_id", clubId);
+        if (error) throw error;
+        return data.map((row) => row.student_id);
+    }
+
     // Ids of the clubs this student picked
     async getMyClubIds(userId: string): Promise<number[]> {
         const supabase = await createClient();
