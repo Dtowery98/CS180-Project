@@ -25,7 +25,7 @@ interface CalendarProps {
   initialEvents?: CalendarEvent[];
   extraEvents?: CalendarEvent[];// events passed in from outside
   fillHeight?: boolean;
-  fitHours?: boolean;
+  hideScrollbar?: boolean;
   scheduleMode?: boolean;
   eventLayerKey?: string | null;
   eventLayerScope?: string;
@@ -132,15 +132,14 @@ function CalendarEventBlock({ event, position, top, height }: {
   );
 }
 
-function renderDayEvents(events: CalendarEvent[], day: Day, rowHeight = ROW_HEIGHT, startHour = firstHour) {
-  if (rowHeight <= 0) return null;
-  return layoutDayEvents(events, day, rowHeight, 4).map(({ event, position }) => (
+function renderDayEvents(events: CalendarEvent[], day: Day) {
+  return layoutDayEvents(events, day, ROW_HEIGHT, 4).map(({ event, position }) => (
     <CalendarEventBlock
       key={event.id}
       event={event}
       position={position}
-      top={(event.start - startHour) * rowHeight + 2}
-      height={Math.max(MIN_EVENT_HEIGHT, (event.end - event.start) * rowHeight - 4)}
+      top={(event.start - firstHour) * ROW_HEIGHT + 2}
+      height={Math.max(MIN_EVENT_HEIGHT, (event.end - event.start) * ROW_HEIGHT - 4)}
     />
   ));
 }
@@ -170,9 +169,8 @@ function CalendarEventLayer({ events }: { events: CalendarEvent[] }) {
 }
 
 // ---- Component --------------------------------------------------------
-export default function Calendar({ initialEvents = [], extraEvents = [], fillHeight = false, fitHours = false, scheduleMode = false, eventLayerKey, eventLayerScope }: CalendarProps) {
+export default function Calendar({ initialEvents = [], extraEvents = [], fillHeight = false, hideScrollbar = false, scheduleMode = false, eventLayerKey, eventLayerScope }: CalendarProps) {
   const [startingEvents] = useState(initialEvents);
-  const [bodyHeight, setBodyHeight] = useState(0);
   const scrollRef = useRef<HTMLDivElement>(null);
   const allEvents = [...startingEvents, ...extraEvents];
   const scheduleStart = Math.min(SCHEDULE_START, ...allEvents.map((event) => Math.floor(event.start)));
@@ -180,31 +178,29 @@ export default function Calendar({ initialEvents = [], extraEvents = [], fillHei
   const scheduleHours = scheduleStart === SCHEDULE_START && scheduleEnd === SCHEDULE_END
     ? SCHEDULE_HOURS
     : Array.from({ length: scheduleEnd - scheduleStart }, (_, index) => scheduleStart + index);
-  const previewStart = Math.min(FOCUS_START, scheduleStart);
-  const previewEnd = Math.max(FOCUS_END, ...allEvents.map((event) => Math.ceil(event.end)));
-  const hours = fitHours ? Array.from({ length: previewEnd - previewStart }, (_, index) => previewStart + index) : HOURS;
-  const rowHeight = fitHours ? bodyHeight / hours.length : ROW_HEIGHT;
 
   // Center the 7 AM – 8 PM range in the visible window on first render.
   useEffect(() => {
     if (scheduleMode) return;
     const el = scrollRef.current;
     if (!el) return;
-    if (fitHours) {
-      const observer = new ResizeObserver(([entry]) => setBodyHeight(entry.contentRect.height));
-      observer.observe(el);
-      return () => observer.disconnect();
-    }
-    const center = ((FOCUS_START + FOCUS_END) / 2 - firstHour) * ROW_HEIGHT;
-    el.scrollTo({ top: center - el.clientHeight / 2, behavior: "instant" });
-    const scroll = new Lenis({
-      wrapper: el,
-      content: el.firstElementChild ?? el,
-      autoRaf: true,
-      respectReducedMotion: true,
+    let scroll: Lenis | undefined;
+    // The profile's native dialog becomes measurable after its parent opens it.
+    const frame = requestAnimationFrame(() => {
+      const center = ((FOCUS_START + FOCUS_END) / 2 - firstHour) * ROW_HEIGHT;
+      el.scrollTo({ top: center - el.clientHeight / 2, behavior: "instant" });
+      scroll = new Lenis({
+        wrapper: el,
+        content: el.firstElementChild ?? el,
+        autoRaf: true,
+        respectReducedMotion: true,
+      });
     });
-    return () => scroll.destroy();
-  }, [fitHours, scheduleMode]);
+    return () => {
+      cancelAnimationFrame(frame);
+      scroll?.destroy();
+    };
+  }, [scheduleMode]);
 
   if (scheduleMode) {
     return (
@@ -241,7 +237,7 @@ export default function Calendar({ initialEvents = [], extraEvents = [], fillHei
   return (
     <div className={`w-full rounded-xl p-4 text-white ${fillHeight ? "flex h-full min-h-0 flex-col" : "max-w-5xl bg-calendar-surface"}`}>
       {/* Header row: "Time" + weekdays (stays fixed while the body scrolls) */}
-      <div className={`grid shrink-0 grid-cols-[80px_repeat(5,1fr)] overflow-y-hidden border-b border-field-border pb-2 ${fitHours ? "" : "panel-scrollbar"}`}>
+      <div className="panel-scrollbar grid shrink-0 grid-cols-[80px_repeat(5,1fr)] overflow-y-hidden border-b border-field-border pb-2">
         <div className="text-sm text-label">Time</div>
         {DAYS.map((d) => (
           <div key={d} className="text-center font-semibold">
@@ -252,16 +248,17 @@ export default function Calendar({ initialEvents = [], extraEvents = [], fillHei
 
       <div
         ref={scrollRef}
-        className={`${fitHours ? "overflow-clip" : "panel-scrollbar overflow-y-auto overscroll-y-contain"} ${fillHeight ? "min-h-0 flex-1" : ""}`}
+        data-hide-thumb={hideScrollbar || undefined}
+        className={`panel-scrollbar overflow-y-auto overscroll-y-contain ${fillHeight ? "min-h-0 flex-1" : ""}`}
         style={fillHeight ? undefined : { height: VISIBLE_ROWS * ROW_HEIGHT }}
       >
-        <div className={`relative grid grid-cols-[80px_repeat(5,1fr)] ${fitHours ? "h-full" : ""}`}>
+        <div className="relative grid grid-cols-[80px_repeat(5,1fr)]">
           {/* Column 1: time labels */}
-          <div className={fitHours ? "flex min-h-0 flex-col" : undefined}>
-            {hours.map((h) => (
+          <div>
+            {HOURS.map((h) => (
               <div
                 key={h}
-                className={`pr-2 text-right text-xs text-label ${fitHours ? "min-h-0 flex-1 overflow-hidden" : "h-14 pt-1"}`}
+                className="h-14 pr-2 pt-1 text-right text-xs text-label"
               >
                 {formatHour(h)}
               </div>
@@ -270,17 +267,17 @@ export default function Calendar({ initialEvents = [], extraEvents = [], fillHei
 
           {/* Columns 2–6: weekday columns */}
           {DAYS.map((day) => (
-            <div key={day} className={`relative border-l border-field-border ${fitHours ? "flex min-h-0 flex-col" : ""}`}>
+            <div key={day} className="relative border-l border-field-border">
               {/* Layer 1: hour slots */}
-              {hours.map((hour) => (
-                <div key={hour} className={`border-t border-field-border ${fitHours ? "min-h-0 flex-1" : "h-14"}`} />
+              {HOURS.map((hour) => (
+                <div key={hour} className="h-14 border-t border-field-border" />
               ))}
 
               {/* Layer 2: events, positioned over the slots they cover */}
-              {(fitHours || eventLayerKey === undefined) && renderDayEvents(allEvents, day, rowHeight, fitHours ? previewStart : firstHour)}
+              {eventLayerKey === undefined && renderDayEvents(allEvents, day)}
             </div>
           ))}
-          {!fitHours && eventLayerKey !== undefined && (
+          {eventLayerKey !== undefined && (
             <AnimatePresence key={eventLayerScope} initial={false}>
               {eventLayerKey !== null && <CalendarEventLayer key={eventLayerKey} events={allEvents} />}
             </AnimatePresence>

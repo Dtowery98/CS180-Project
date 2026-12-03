@@ -3,7 +3,7 @@
 //   Logo | SearchBar | inbox button + account menu
 // Pages can swap the middle (`center`) or right side (`actions`), e.g. the profile page in edit mode.
 // The inbox button opens the FriendList modal, which this component owns.
-import { useRef, useState, useTransition, type ReactNode } from "react";
+import { useRef, useState, useTransition, type ReactNode, type RefObject } from "react";
 import { Menu } from "@base-ui/react/menu";
 import Link from "next/link";
 import { Inbox, LogOutIcon, UserIcon } from "lucide-react";
@@ -18,6 +18,7 @@ import { useViewerData } from "@/components/viewerData/viewerData";
 type NavBarProps = {
   name: string;
   avatarUrl: string | null | undefined;
+  discoveryCardRef?: RefObject<HTMLDivElement | null>;
   onSearch?: (query: string) => void;
   onQueryChange?: (query: string) => void;
   center?: ReactNode; // replaces the search bar, or hides it when null
@@ -87,7 +88,7 @@ function AccountMenu({ name, avatarUrl, onEdit }: Pick<NavBarProps, "name" | "av
   );
 }
 
-export default function NavBar({ name, avatarUrl, onSearch, onQueryChange, center, actions }: NavBarProps) {
+export default function NavBar({ name, avatarUrl, discoveryCardRef, onSearch, onQueryChange, center, actions }: NavBarProps) {
   const { viewer } = useViewerData();
   const [inboxOpen, setInboxOpen] = useState(false);
   const [profileFor, setProfileFor] = useState<string | null>(null);
@@ -143,6 +144,7 @@ export default function NavBar({ name, avatarUrl, onSearch, onQueryChange, cente
           key={viewer.id}
           viewer={viewer}
           name={displayName}
+          discoveryCardRef={discoveryCardRef}
           onSaveName={(value) => setLocalName({ viewerId: viewer.id, value })}
           onClose={() => setProfileFor(null)}
         />

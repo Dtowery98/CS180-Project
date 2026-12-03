@@ -46,6 +46,7 @@ export default function DiscoveryClient({ initialMatches, forYouLimit }: { initi
     const [filter, setFilter] = useState<DiscoveryFilter | null>(null);
     const [filterIds, setFilterIds] = useState<Set<string> | null | undefined>(null);
     const filterRequest = useRef(0);
+    const discoveryCardRef = useRef<HTMLDivElement>(null);
 
     async function changeFilter(next: DiscoveryFilter | null) {
         const request = ++filterRequest.current;
@@ -172,12 +173,13 @@ export default function DiscoveryClient({ initialMatches, forYouLimit }: { initi
     })), [visibleMatches]);
     return (
         <div className="flex h-dvh w-full flex-col overflow-hidden bg-background px-4 py-3 sm:px-8 lg:px-[3.25vw] lg:pb-[calc(14*var(--frame-unit))] lg:pt-[calc(11*var(--frame-unit))] lg:[--frame-unit:min(0.069444vw,0.097656dvh)]">
-            <NavBar name={viewer?.name ?? ""} avatarUrl={viewer?.avatarUrl}
+            <NavBar name={viewer?.name ?? ""} avatarUrl={viewer?.avatarUrl} discoveryCardRef={discoveryCardRef}
                 center={<DiscoverySearch filter={filter} count={shown.length} onChange={changeFilter} />}
             />
 
             <div className="mx-auto mt-3 grid min-h-0 w-full flex-1 grid-rows-[minmax(0,1.2fr)_minmax(0,1fr)] gap-3 lg:mt-[calc(17*var(--frame-unit))] lg:max-w-[calc(1220px+12*var(--frame-unit))] lg:grid-cols-[minmax(0,70fr)_minmax(0,52fr)] lg:grid-rows-[minmax(0,1fr)] lg:gap-[calc(12*var(--frame-unit))]">
                 <BannerCalendar
+                    cardRef={discoveryCardRef}
                     name={displayed?.person.full_name ?? null}
                     avatarUrl={displayed?.avatarUrl}
                     bannerUrl={displayed?.bannerUrl}
