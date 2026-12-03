@@ -35,7 +35,7 @@ export default function OnboardingPage() {
     return () => scroll.destroy();
   }, []);
 
-  const freeHours = savedSections ? getFreeTimeSlots(sections.flatMap((section) => section.meetings)).size : 0;
+  const freeHours = savedSections ? getFreeTimeSlots(sections.flatMap((section) => section.meetings)).size / 60 : 0;
   const events = sections.flatMap((section, index) =>
     sectionsToEvents([section], index).map((event) => ({
       ...event,

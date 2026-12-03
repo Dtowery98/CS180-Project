@@ -137,7 +137,7 @@ describe("matches actions", () => {
     beforeEach(() => {
       process.env.USE_FAKE_BACKEND = "true";
 
-      // For these tests, a meeting's start_time represents a free-time slot.
+      // For these tests, a meeting's start_time represents one free minute.
       // This keeps the tests focused on how the action compares students.
       mockGetFreeTimeSlots.mockImplementation(
         (meetings: Array<{ start_time: string }>) =>
@@ -194,7 +194,7 @@ describe("matches actions", () => {
           avatar_url: null,
           banner_url: null,
           sharedCourses: ["CS 180", "MATH 9A"],
-          sharedFreeHours: 2,
+          sharedFreeHours: 2 / 60,
           sharedFreeSlots: ["08:00", "09:00"],
         },
         {
@@ -203,7 +203,7 @@ describe("matches actions", () => {
           avatar_url: "taylor.png",
           banner_url: null,
           sharedCourses: [],
-          sharedFreeHours: 1,
+          sharedFreeHours: 1 / 60,
           sharedFreeSlots: ["08:00"],
         },
       ]);
@@ -261,7 +261,7 @@ describe("matches actions", () => {
 
       expect(matches).toHaveLength(10);
       expect(matches[0].id).toBe("user-13");
-      expect(matches[0].sharedFreeHours).toBe(12);
+      expect(matches[0].sharedFreeHours).toBe(12 / 60);
       expect(matches.every((match) => match.id !== "user-1")).toBe(true);
     });
   });
@@ -315,10 +315,10 @@ describe("matches actions", () => {
       const matches = await getFreeTimeMatches();
 
       expect(matches).toHaveLength(12);
-      expect(matches[0].sharedFreeHours).toBe(60);
+      expect(matches[0].sharedFreeHours).toBe(1);
       expect(matches.at(-1)).toMatchObject({
         id: "student-00",
-        sharedFreeHours: 59,
+        sharedFreeHours: 59 / 60,
         sharedCourses: ["CS180"],
       });
       expect(matches.at(-1)?.avatar_url).toBeNull();
@@ -404,8 +404,8 @@ describe("matches actions", () => {
 
       expect(mockGetFriends).toHaveBeenCalledWith("user-1");
       expect(matches.map((m) => m.id)).toEqual(["friend-free", "friend-busy", "friend-no-classes"]);
-      expect(matches[0]).toMatchObject({ sharedFreeHours: 60, sharedCourses: [] });
-      expect(matches[1]).toMatchObject({ sharedFreeHours: 59, sharedCourses: ["CS180"] });
+      expect(matches[0]).toMatchObject({ sharedFreeHours: 1, sharedCourses: [] });
+      expect(matches[1]).toMatchObject({ sharedFreeHours: 59 / 60, sharedCourses: ["CS180"] });
     });
 
     test("includes friends with no saved classes at 0 shared hours", async () => {

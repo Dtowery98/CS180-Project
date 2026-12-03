@@ -51,25 +51,28 @@ export function linkedSections(lecture: SectionResult, sections: SectionResult[]
   });
 }
 
-// "09:30:00" -> 9.5
-function toHours(time: string): number {
+function toMinutes(time: string): number {
   const [h, m] = time.split(":").map(Number);
-  return h + m / 60;
+  return h * 60 + m;
 }
 
+function toHours(time: string): number {
+  return toMinutes(time) / 60;
+}
+
+// Each slot represents one free minute on a weekday.
 export function getFreeTimeSlots(meetings: ScheduleMeeting[]): Set<string> {
   const free = new Set<string>();
   for (const day of WEEKDAYS) {
     const classes = meetings.filter((m) => m.days?.includes(day) && m.start_time && m.end_time)
-      .map((m) => ({ start: toHours(m.start_time!), end: toHours(m.end_time!) }))
-      .filter(({ start, end }) => start >= 0 && start < end && end <= 24);
+      .map((m) => ({ start: toMinutes(m.start_time!), end: toMinutes(m.end_time!) }))
+      .filter(({ start, end }) => start >= 0 && start < end && end <= 24 * 60);
     if (!classes.length) continue;
     const firstStart = Math.min(...classes.map(({ start }) => start));
-    const graceEnd = Math.max(...classes.map(({ end }) => end)) + 1;
-    // Use each hour's midpoint so an hour of grace gives one slot on the existing grid.
-    for (let hour = Math.floor(firstStart); hour < 24 && hour + 0.5 < graceEnd; hour++) {
-      if (hour + 0.5 >= firstStart && !classes.some(({ start, end }) => start <= hour + 0.5 && hour + 0.5 < end)) {
-        free.add(`${day}-${hour}`);
+    const graceEnd = Math.min(Math.max(...classes.map(({ end }) => end)) + 60, 24 * 60);
+    for (let minute = firstStart; minute < graceEnd; minute++) {
+      if (!classes.some(({ start, end }) => start <= minute && minute < end)) {
+        free.add(`${day}-${minute}`);
       }
     }
   }
