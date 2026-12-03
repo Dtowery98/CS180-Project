@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import Discovery from "@/app/discovery/page";
+import DiscoveryClient from "@/app/discovery/discoveryClient";
 import { acceptFriendRequest, getFriendStatus, sendFriendRequest } from "@/app/friends/actions";
 import { getFreeTimeMatches } from "@/app/matches/actions";
 
@@ -34,13 +34,13 @@ jest.mock("../src/components/viewerData/viewerData", () => {
 const originalFetch = global.fetch;
 const mockFetch = jest.fn();
 const emptySchedule = { ok: true, json: async () => ({ viewerId: "viewer", sections: [] }) };
+const initialMatches = ["student-1", "student-2", "student-3"].map((id) => ({
+    id, full_name: id, avatar_url: null, banner_url: null, sharedCourses: [], sharedFreeHours: 0, sharedFreeSlots: [],
+}));
 
 beforeEach(() => {
     global.fetch = mockFetch;
     mockFetch.mockReset().mockResolvedValue(emptySchedule);
-    jest.mocked(getFreeTimeMatches).mockResolvedValue(["student-1", "student-2", "student-3"].map((id) => ({
-        id, full_name: id, avatar_url: null, banner_url: null, sharedCourses: [], sharedFreeHours: 0, sharedFreeSlots: [],
-    })));
     jest.mocked(getFriendStatus).mockReset().mockResolvedValue("none");
 });
 
@@ -49,9 +49,10 @@ afterEach(() => { global.fetch = originalFetch; });
 test("Add shows Requested before the server responds and rolls back on failure", async () => {
     let finish!: (result: { error: string }) => void;
     jest.mocked(sendFriendRequest).mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
-    render(<Discovery />);
+    render(<DiscoveryClient initialMatches={initialMatches} />);
     const add = screen.getByRole("button", { name: "Add" });
     await waitFor(() => expect(add).toBeEnabled());
+    expect(getFreeTimeMatches).not.toHaveBeenCalled();
     fireEvent.click(add);
 
     const requested = screen.getByRole("button", { name: "Requested" });
@@ -69,7 +70,7 @@ test("Accept shows Friends immediately and a late reply stays tied to that stude
     let finish!: (result: Record<string, never>) => void;
     jest.mocked(getFriendStatus).mockImplementation(async (id) => id === "student-1" ? "incoming" : "none");
     jest.mocked(acceptFriendRequest).mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
-    render(<Discovery />);
+    render(<DiscoveryClient initialMatches={initialMatches} />);
 
     fireEvent.click(await screen.findByRole("button", { name: "Accept" }));
     expect(screen.getByRole("button", { name: "Friends" })).toBeDisabled();
@@ -87,7 +88,7 @@ test("keeps the old panel during handoff and ignores B when it resolves after C"
     mockFetch.mockImplementation((url: string) => url.endsWith("student-2")
         ? new Promise((resolve) => { finishB = resolve; })
         : Promise.resolve(emptySchedule));
-    render(<Discovery />);
+    render(<DiscoveryClient initialMatches={initialMatches} />);
     const first = await screen.findByText("student-1");
 
     fireEvent.click(screen.getByRole("button", { name: "Select other student" }));
