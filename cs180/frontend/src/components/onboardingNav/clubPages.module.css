@@ -7,9 +7,10 @@
     transform: translateY(-50%);
 }
 
-/* Use the modal's existing padding to give the arrow room to expand. */
-.previous { left: -2px; }
-.next { right: -2px; }
+/* Keep the expanded pill inside the viewport in both layouts. */
+.modalSpacing { --club-arrow-inset: -2px; }
+.previous { left: var(--club-arrow-inset, 6px); }
+.next { right: var(--club-arrow-inset, 6px); }
 
 .arrowButton {
     position: absolute;
