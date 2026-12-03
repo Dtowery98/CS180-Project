@@ -90,7 +90,7 @@ export default function ProfileEditor({ viewer, name, onSaveName, onClose }: Pro
       onClick={(event) => {
         if (event.target === event.currentTarget) dismiss();
       }}
-      className={`fixed inset-0 m-auto max-h-none w-[calc(100%-2rem)] overflow-visible bg-transparent text-foreground backdrop:bg-black/70 ${panel === "profile" ? "max-w-[836px]" : "max-w-[876px]"}`}
+      className={`fixed inset-0 m-auto max-h-none w-[calc(100%-2rem)] overflow-visible bg-transparent text-foreground backdrop:bg-black/70 ${panel === "profile" ? "max-w-[700px] lg:w-[min(700px,53vw)]" : "max-w-[876px]"}`}
     >
       <div
         ref={activePanel}
@@ -104,7 +104,7 @@ export default function ProfileEditor({ viewer, name, onSaveName, onClose }: Pro
             </button>
           </header>
         )}
-        <div hidden={panel !== "profile"} className={panel === "profile" ? "flex h-[calc(100dvh-2rem)] flex-col" : undefined}>
+        <div hidden={panel !== "profile"} className={panel === "profile" ? "flex h-[86dvh] flex-col sm:h-[min(82dvh,720px)]" : undefined}>
           <div className="relative min-h-0 flex-1 [--frame-unit:0.9px]">
             <button
               type="button"
