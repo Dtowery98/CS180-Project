@@ -4,7 +4,7 @@ const mockGetCurrentUser = jest.fn();
 const mockSaveContacts = jest.fn();
 const mockGetContacts = jest.fn();
 
-jest.mock("@/services/providers", () => ({
+jest.mock("../src/services/providers", () => ({
     createAuthProvider: () => ({ getCurrentUser: mockGetCurrentUser }),
     createDatabase: () => ({
         saveContacts: mockSaveContacts,
