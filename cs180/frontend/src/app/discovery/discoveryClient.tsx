@@ -10,7 +10,7 @@ import { sendFriendRequest, acceptFriendRequest, getFriendStatus } from "@/app/f
 import type { FriendStatus } from "@/services/types";
 import DiscoverySearch, { type DiscoverySelection } from "@/components/discovery/discoverySearch";
 import { useViewerData } from "@/components/viewerData/viewerData";
-import { useDiscoveryPanel } from "@/components/discovery/useDiscoveryPanel";
+import { DISCOVERY_AVATAR, useDiscoveryPanel } from "@/components/discovery/useDiscoveryPanel";
 import type { DiscoveryPage } from "./feedTypes";
 import { useDiscoveryFeed } from "./useDiscoveryFeed";
 
@@ -23,7 +23,7 @@ function InitialFeed({ feed, onLoad }: { feed: Promise<DiscoveryPage | null>; on
 export default function DiscoveryClient({ initialFeed }: { initialFeed: Promise<DiscoveryPage | null> }) {
     const { viewer, loadInbox, invalidateInbox } = useViewerData();
     const viewerId = viewer?.id;
-    const { query: { view, filter }, page, loading, loadingMore, failed: feedError, changeQuery, revealMore, setInitialFeed, retry: retryFeed } = useDiscoveryFeed();
+    const { query: { view, filter }, page, loading, loadingMore, failed: feedError, changeQuery, revealMore, prefetchMore, setInitialFeed, retry: retryFeed } = useDiscoveryFeed(viewerId);
     const [preferredId, setPreferredId] = useState<string | null>(null);
     const [feedVersion, setFeedVersion] = useState(0);
 
@@ -52,8 +52,8 @@ export default function DiscoveryClient({ initialFeed }: { initialFeed: Promise<
     const selected = preferredMatch ?? visibleMatches[0] ?? null;
     const selectedId = selected?.id ?? null;
 
-    const { displayed, pending, failed, retry, hover, cancelHover } = useDiscoveryPanel(viewer?.id, selected, loading);
-    const canInteract = Boolean(displayed && displayed.person.id === selectedId);
+    const { events, pending, failed, retry, hover, cancelHover } = useDiscoveryPanel(viewerId, selectedId);
+    const canInteract = Boolean(viewerId && selectedId);
     useEffect(() => {
         if (!viewerId) return;
         const timer = window.setTimeout(() => loadInbox(view === "forYou"), 0);
@@ -162,18 +162,19 @@ export default function DiscoveryClient({ initialFeed }: { initialFeed: Promise<
             <div className="mx-auto mt-3 grid min-h-0 w-full flex-1 grid-rows-[minmax(0,1.2fr)_minmax(0,1fr)] gap-3 lg:mt-[calc(17*var(--frame-unit))] lg:max-w-[calc(1220px+12*var(--frame-unit))] lg:grid-cols-[minmax(0,70fr)_minmax(0,52fr)] lg:grid-rows-[minmax(0,1fr)] lg:gap-[calc(12*var(--frame-unit))]">
                 <BannerCalendar
                     cardRef={discoveryCardRef}
-                    name={displayed?.person.full_name ?? null}
-                    avatarUrl={displayed?.avatarUrl}
-                    bannerUrl={displayed?.bannerUrl}
+                    name={selected?.full_name ?? null}
+                    avatarUrl={selected ? selected.avatar_url ?? DISCOVERY_AVATAR : undefined}
+                    bannerUrl={selected?.banner_url}
                     loading={loading || feedError === "page"}
                     busy={pending}
                     hasSelection={Boolean(selectedId)}
-                    events={displayed?.events ?? []}
-                    eventLayerKey={displayed?.person.id ?? null}
-                    transitionScope={viewer?.id}
+                    events={events ?? []}
+                    eventLayerKey={events ? selectedId : null}
+                    transitionScope={`${viewerId ?? ""}:${selectedId ?? ""}`}
+                    onScheduleRetry={failed ? retry : undefined}
                     friendStatus={canInteract ? friendStatus : undefined}
                     onAdd={canInteract && friendStatus !== undefined ? handleAdd : undefined}
-                    onClubsClick={canInteract ? () => setClubsOpenFor(selectedId) : undefined}
+                    onClubsClick={canInteract && !clubsLoading ? () => setClubsOpenFor(selectedId) : undefined}
                 />
                 <DiscoveryCircle
                     people={people}
@@ -190,7 +191,8 @@ export default function DiscoveryClient({ initialFeed }: { initialFeed: Promise<
                     onViewChange={changeView}
                     feedVersion={feedVersion}
                     loading={loading || feedError === "page"}
-                    onRevealMore={page.nextCursor && !feedError ? revealMore : undefined}
+                    onRevealMore={viewerId && page.nextCursor && !feedError ? revealMore : undefined}
+                    onPrefetchMore={viewerId && page.nextCursor && !feedError ? prefetchMore : undefined}
                 />
             </div>
 
@@ -201,17 +203,11 @@ export default function DiscoveryClient({ initialFeed }: { initialFeed: Promise<
                 clubs={clubsLoading ? [] : clubs?.names ?? []}
                 loading={clubsLoading}
             />
-            <p role="status" className="sr-only">{loading || loadingMore ? "Loading matches" : failed ? `Couldn't load ${selected?.full_name}'s schedule.` : ""}</p>
+            <p role="status" className="sr-only">{loading || loadingMore ? "Loading matches" : pending ? "Loading schedule" : ""}</p>
             {feedError && (
                 <div className="fixed inset-x-4 bottom-4 z-50 mx-auto flex w-fit items-center gap-3 rounded-xl border border-field-border bg-control-dark px-4 py-3 text-sm text-foreground">
                     <p role="alert">{feedError === "more" ? "Couldn’t load more profiles." : "Couldn’t load profiles."}</p>
                     <button type="button" onClick={retryFeed} className="font-semibold underline">Retry</button>
-                </div>
-            )}
-            {failed && (
-                <div className="fixed inset-x-4 bottom-4 z-50 mx-auto flex w-fit items-center gap-3 rounded-xl border border-field-border bg-control-dark px-4 py-3 text-sm text-foreground">
-                    <span aria-hidden="true">Couldn&apos;t load {selected?.full_name}&apos;s schedule.</span>
-                    <button type="button" onClick={retry} className="font-semibold underline">Retry</button>
                 </div>
             )}
             {friendError && friendError.key === relationshipKey && (
