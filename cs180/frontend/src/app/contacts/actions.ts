@@ -35,13 +35,14 @@ export async function saveMyContacts(input: ContactsInput): Promise<{ error?: st
 }
 
 // The logged-in student's saved contact info (to pre-fill the form)
-export async function getMyContacts(): Promise<Contacts | null> {
+export async function getMyContacts(requireLoaded = false): Promise<Contacts | null> {
     const user = await createAuthProvider().getCurrentUser();
     if (!user) return null;
     try {
         return await createDatabase().getContacts(user.id);
     } catch (error) {
         console.error("getMyContacts error:", error);
+        if (requireLoaded) throw new Error("Couldn't load your connections.");
         return null;
     }
 }

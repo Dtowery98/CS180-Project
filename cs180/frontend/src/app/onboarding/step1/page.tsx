@@ -1,49 +1,17 @@
 "use client";
 
-import { useState } from "react";
 import { useRouter } from "next/navigation";
 import OnboardingNavbar from "@/components/onboardingNav/onboardingNav";
 import PictureUpload from "@/components/pictureUpload/pictureUpload";
 import Button from "@/components/ui/button";
-import { useViewerData } from "@/components/viewerData/viewerData";
+import { usePictureUploads } from "@/components/pictureUpload/usePictureUploads";
 
 export default function OnboardingPage() {
   const router = useRouter();
-  const { updateImage } = useViewerData();
-  const [photo, setPhoto] = useState<Blob | null>(null);
-  const [banner, setBanner] = useState<Blob | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
+  const { setPhoto, setBanner, save, saving, error } = usePictureUploads();
 
-    async function handleContinue() {
-    if (saving) return;
-    setSaving(true);
-    setError("");
-
-    // Whatever the student picked each to its own upload route
-    const uploads = [
-      { blob: photo, url: "/onboarding/step1/avatar", field: "avatarUrl", fallback: "Couldn't save your photo. Please try again." },
-      { blob: banner, url: "/onboarding/step1/banner", field: "bannerUrl", fallback: "Couldn't save your banner. Please try again." },
-    ] as const;
-
-    try {
-      for (const { blob, url, field, fallback } of uploads) {
-        if (!blob) continue; // skipped this one
-        const response = await fetch(url, { method: "POST", body: blob });
-        if (!response.ok) {
-          const result = await response.json().catch(() => null);
-          setError(result?.error ?? fallback);
-          setSaving(false);
-          return;
-        }
-        const uploaded = await response.json();
-        updateImage(uploaded.viewerId, field, uploaded.url);
-      }
-      router.push("/onboarding/step2");
-    } catch {
-      setError("Couldn't save your pictures. Please try again.");
-      setSaving(false);
-    }
+  async function handleContinue() {
+    if (await save()) router.push("/onboarding/step2");
   }
 
   return (

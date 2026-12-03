@@ -1,0 +1,200 @@
+"use client";
+
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
+import { X } from "lucide-react";
+import ClassSearch from "@/components/classSearch/lazyClassSearch";
+import { useSavedSchedule } from "@/components/classSearch/useSavedSchedule";
+import AddConnection from "@/components/connections/connectionsModal";
+import BannerCalendar from "@/components/discovery/bannerCalendar";
+import PictureUpload from "@/components/pictureUpload/pictureUpload";
+import { usePictureUploads } from "@/components/pictureUpload/usePictureUploads";
+import Calendar from "@/components/ui/calendar";
+import type { Viewer } from "@/components/viewerData/viewerData";
+import { sectionsToEvents } from "@/utils/schedule";
+import EditOverlay from "./editOverlay";
+import EditProfileClubs from "./editProfileClubs";
+import ProfileInfo from "./profileInfo";
+
+type Panel = "profile" | "clubs" | "classes" | "connections";
+
+type ProfileEditorProps = {
+  viewer: Viewer;
+  name: string;
+  onSaveName: (name: string) => void;
+  onClose: () => void;
+};
+
+const titles: Record<Panel, string> = {
+  profile: "Edit profile",
+  clubs: "Add clubs",
+  classes: "Edit your classes",
+  connections: "Connections",
+};
+
+const action = "inline-flex min-h-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-control-border bg-control-dark px-3 text-sm font-semibold text-foreground disabled:opacity-50";
+
+export default function ProfileEditor({ viewer, name, onSaveName, onClose }: ProfileEditorProps) {
+  const [panel, setPanel] = useState<Panel>("profile");
+  const [draftName, setDraftName] = useState(name);
+  const [panelSaving, setPanelSaving] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const activePanel = useRef<HTMLDivElement>(null);
+  const panelTrigger = useRef<HTMLButtonElement>(null);
+  const pictures = usePictureUploads();
+  const schedule = useSavedSchedule();
+  const events = sectionsToEvents(schedule.savedSections ?? []);
+  const saving = pictures.saving || schedule.saving || panelSaving;
+
+  useEffect(() => {
+    const modal = dialog.current;
+    if (!modal) return;
+    const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const overflow = document.body.style.overflow;
+    modal.showModal();
+    document.body.style.overflow = "hidden";
+    return () => {
+      modal.close();
+      document.body.style.overflow = overflow;
+      trigger?.focus();
+    };
+  }, []);
+
+  useLayoutEffect(() => {
+    if (panel === "profile") {
+      panelTrigger.current?.focus();
+      panelTrigger.current = null;
+    } else {
+      activePanel.current?.querySelector<HTMLElement>("button")?.focus();
+    }
+  }, [panel]);
+
+  function openPanel(next: Panel, event: MouseEvent<HTMLButtonElement>) {
+    panelTrigger.current = event.currentTarget;
+    setPanel(next);
+  }
+
+  function dismiss() {
+    if (saving) return;
+    if (panel === "profile") onClose();
+    else setPanel("profile");
+  }
+
+  return (
+    <dialog
+      ref={dialog}
+      aria-label={titles[panel]}
+      onCancel={(event) => {
+        event.preventDefault();
+        dismiss();
+      }}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) dismiss();
+      }}
+      className={`fixed inset-0 m-auto max-h-none w-[calc(100%-2rem)] overflow-visible bg-transparent text-foreground backdrop:bg-black/70 ${panel === "profile" ? "max-w-[836px]" : "max-w-[876px]"}`}
+    >
+      <div
+        ref={activePanel}
+        className={`panel-scrollbar max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-y-contain ${panel === "profile" ? "" : "rounded-3xl bg-background sm:rounded-[36px]"}`}
+      >
+        {(panel === "clubs" || panel === "classes") && (
+          <header className="flex items-center justify-between gap-3 px-4 pb-3 pt-4 sm:px-6 sm:pt-5">
+            <h2 className="text-xl font-semibold sm:text-2xl">{titles[panel]}</h2>
+            <button type="button" onClick={dismiss} disabled={saving} className={action}>
+              Back to profile
+            </button>
+          </header>
+        )}
+        <div hidden={panel !== "profile"}>
+          <div className="relative h-[clamp(410px,73dvh,660px)] [--frame-unit:0.9px]">
+            <button
+              type="button"
+              aria-label="Close"
+              onClick={dismiss}
+              disabled={saving}
+              className="absolute right-3 top-3 z-30 grid size-10 cursor-pointer place-items-center rounded-full bg-black/70 text-white hover:bg-black/90 focus-visible:outline-2 disabled:opacity-50 sm:right-4"
+            >
+              <X className="size-5" aria-hidden="true" />
+            </button>
+            <BannerCalendar
+              name={name}
+              avatarUrl={viewer.avatarUrl ?? "/Circular-visual-01.svg"}
+              bannerUrl={viewer.bannerUrl}
+              events={events}
+              eventLayerKey={viewer.id}
+              transitionScope={viewer.id}
+              busy={!schedule.savedSections && !schedule.loadError}
+              editor={{
+                banner: <PictureUpload kind="banner" overImage disabled={pictures.saving} onApply={pictures.setBanner} />,
+                avatar: <PictureUpload kind="photo" overImage disabled={pictures.saving} onApply={pictures.setPhoto} />,
+                details: (
+                  <div className="grid max-w-[440px] gap-2">
+                    <form
+                      className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2"
+                      onSubmit={(event) => {
+                        event.preventDefault();
+                        const next = draftName.trim() || name;
+                        setDraftName(next);
+                        onSaveName(next);
+                      }}
+                    >
+                      <ProfileInfo name={draftName} editing compact onChange={({ name }) => setDraftName(name)} />
+                      <button type="submit" className={action}>Save name</button>
+                    </form>
+                    <div className="flex flex-wrap gap-2">
+                      <button type="button" onClick={(event) => openPanel("clubs", event)} className={action}>Add clubs</button>
+                      <button type="button" onClick={(event) => openPanel("connections", event)} className={action}>Add connection</button>
+                    </div>
+                  </div>
+                ),
+                calendar: (
+                  <EditOverlay label="Edit your classes" onClick={(event) => openPanel("classes", event)} />
+                ),
+              }}
+            />
+          </div>
+          {pictures.pending && (
+            <div className="flex flex-wrap items-center justify-end gap-3 pt-3">
+              {pictures.error && <p role="alert" className="mr-auto text-sm text-red-400">{pictures.error}</p>}
+              <button
+                type="button"
+                onClick={pictures.save}
+                disabled={pictures.saving}
+                className="min-h-10 cursor-pointer rounded-full bg-control-light px-5 font-semibold text-control-ink disabled:opacity-50"
+              >
+                {pictures.saving ? "Saving photos…" : "Save photos"}
+              </button>
+            </div>
+          )}
+        </div>
+        {panel === "clubs" && (
+          <section className="px-4 pb-4 sm:px-6 sm:pb-5">
+            <EditProfileClubs onSaved={() => setPanel("profile")} onSavingChange={setPanelSaving} />
+          </section>
+        )}
+        {panel === "classes" && (
+          <section className="space-y-3 px-4 pb-4 sm:px-6 sm:pb-5">
+            {schedule.savedSections ? (
+              <ClassSearch
+                saved={schedule.savedSections}
+                busy={schedule.saving}
+                onAdd={schedule.addSections}
+                onRemove={schedule.removeSavedSection}
+              />
+            ) : schedule.loadError ? (
+              <p role="alert">
+                Couldn&apos;t load your classes. <button type="button" className="cursor-pointer underline" onClick={schedule.retry}>Retry</button>
+              </p>
+            ) : <p role="status">Loading classes…</p>}
+            {schedule.error && <p role="alert" className="text-sm text-red-400">{schedule.error}</p>}
+            <div className="h-[min(56dvh,520px)] overflow-hidden rounded-2xl bg-calendar-surface [color-scheme:dark]">
+              <Calendar fillHeight extraEvents={events} />
+            </div>
+          </section>
+        )}
+        {panel === "connections" && (
+          <AddConnection onClose={dismiss} onSaved={() => setPanel("profile")} onSavingChange={setPanelSaving} />
+        )}
+      </div>
+    </dialog>
+  );
+}

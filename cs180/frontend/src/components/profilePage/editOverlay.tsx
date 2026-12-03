@@ -1,41 +1,21 @@
 "use client";
-// The big pen that covers an editable thing in edit mode.
-// onFileSelect -> opens a file picker (images). onClick -> plain button.
 import { Pencil } from "lucide-react";
+import type { MouseEventHandler } from "react";
 
 type EditOverlayProps = {
-  label: string; // read by screen readers, e.g. "Change banner"
-  onClick?: () => void;
-  onFileSelect?: (file: File) => void;
-  rounded?: string; // match the shape underneath, e.g. "rounded-full"
+  label: string;
+  onClick: MouseEventHandler<HTMLButtonElement>;
 };
 
-export default function EditOverlay({ label, onClick, onFileSelect, rounded = "" }: EditOverlayProps) {
-  const cls = `absolute inset-0 z-10 flex cursor-pointer items-center justify-center bg-black/45 text-[#fafafa] transition hover:bg-black/60 ${rounded}`;
-  const pen = <Pencil className="size-12 drop-shadow-lg" strokeWidth={1.5} aria-hidden="true" />;
-
-  if (onFileSelect) {
-    return (
-      <label className={cls}>
-        {pen}
-        <span className="sr-only">{label}</span>
-        <input
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-          className="sr-only"
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            if (file) onFileSelect(file);
-            e.target.value = ""; // lets you pick the same file again
-          }}
-        />
-      </label>
-    );
-  }
-
+export default function EditOverlay({ label, onClick }: EditOverlayProps) {
   return (
-    <button type="button" onClick={onClick} aria-label={label} className={cls}>
-      {pen}
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      className="absolute right-3 top-3 z-10 grid size-11 cursor-pointer place-items-center rounded-full bg-control-dark text-foreground transition focus-visible:outline-2 focus-visible:-outline-offset-2 [@media(hover:hover)]:inset-0 [@media(hover:hover)]:size-auto [@media(hover:hover)]:rounded-none [@media(hover:hover)]:bg-black/60 [@media(hover:hover)]:opacity-0 hover:opacity-100 focus-visible:opacity-100"
+    >
+      <Pencil className="size-6 drop-shadow-lg sm:size-8" strokeWidth={1.5} aria-hidden="true" />
     </button>
   );
 }

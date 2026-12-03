@@ -210,6 +210,7 @@ export default function ClassSearch({ saved, busy, onAdd, onRemove }: ClassSearc
     }}>
       <TreeSelect<string[]>
         {...tProps}
+        getPopupContainer={(trigger) => trigger.closest("dialog") ?? document.body}
         aria-label="Search classes"
         aria-describedby={timeConflict ? conflictId : undefined}
         aria-invalid={timeConflict || undefined}

@@ -3,7 +3,7 @@
 //   Logo | SearchBar | inbox button + account menu
 // Pages can swap the middle (`center`) or right side (`actions`), e.g. the profile page in edit mode.
 // The inbox button opens the FriendList modal, which this component owns.
-import { useState, useTransition, type ReactNode } from "react";
+import { useRef, useState, useTransition, type ReactNode } from "react";
 import { Menu } from "@base-ui/react/menu";
 import Link from "next/link";
 import { Inbox, LogOutIcon, UserIcon } from "lucide-react";
@@ -11,6 +11,7 @@ import { logout } from "@/app/login/actions";
 import Logo from "@/components/logo";
 import SearchBar from "@/components/ui/searchBar";
 import FriendList from "@/components/friendList/friendList";
+import ProfileEditor from "@/components/profilePage/profileEditor";
 import ProfileAvatar from "@/components/viewerData/profileAvatar";
 import { useViewerData } from "@/components/viewerData/viewerData";
 
@@ -19,15 +20,17 @@ type NavBarProps = {
   avatarUrl: string | null | undefined;
   onSearch?: (query: string) => void;
   onQueryChange?: (query: string) => void;
-  center?: ReactNode; // replaces the search bar
+  center?: ReactNode; // replaces the search bar, or hides it when null
   actions?: ReactNode; // replaces the inbox and account menu
 };
 
 const menuItemClassName = "flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm outline-none data-highlighted:bg-white/10 data-disabled:cursor-default data-disabled:opacity-50 [&_svg]:size-4";
 
-function AccountMenu({ name, avatarUrl }: Pick<NavBarProps, "name" | "avatarUrl">) {
+function AccountMenu({ name, avatarUrl, onEdit }: Pick<NavBarProps, "name" | "avatarUrl"> & { onEdit: () => void }) {
   const { viewer, clearViewer } = useViewerData();
   const [isLoggingOut, startTransition] = useTransition();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const editRequested = useRef(false);
 
   function handleLogout() {
     clearViewer();
@@ -37,8 +40,14 @@ function AccountMenu({ name, avatarUrl }: Pick<NavBarProps, "name" | "avatarUrl"
   }
 
   return (
-    <Menu.Root>
+    <Menu.Root onOpenChangeComplete={(open) => {
+      if (open || !editRequested.current) return;
+      editRequested.current = false;
+      trigger.current?.focus();
+      onEdit();
+    }}>
       <Menu.Trigger
+        ref={trigger}
         aria-label="Open account menu"
         className="grid size-11 cursor-pointer place-items-center rounded-full hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring data-popup-open:bg-white/10"
       >
@@ -56,10 +65,15 @@ function AccountMenu({ name, avatarUrl }: Pick<NavBarProps, "name" | "avatarUrl"
                 {viewer?.email && <p className="wrap-break-word text-xs leading-none text-label">{viewer.email}</p>}
               </Menu.GroupLabel>
               <Menu.Separator className="my-1 h-px bg-white/10" />
-              <Menu.LinkItem render={<Link href="/profile" />} closeOnClick className={menuItemClassName}>
+              <Menu.Item
+                disabled={!viewer || isLoggingOut}
+                closeOnClick
+                onClick={() => { editRequested.current = true; }}
+                className={menuItemClassName}
+              >
                 <UserIcon aria-hidden="true" />
-                Profile
-              </Menu.LinkItem>
+                Edit profile
+              </Menu.Item>
             </Menu.Group>
             <Menu.Separator className="my-1 h-px bg-white/10" />
             <Menu.Item disabled={isLoggingOut} onClick={handleLogout} className={`${menuItemClassName} text-red-400`}>
@@ -74,7 +88,12 @@ function AccountMenu({ name, avatarUrl }: Pick<NavBarProps, "name" | "avatarUrl"
 }
 
 export default function NavBar({ name, avatarUrl, onSearch, onQueryChange, center, actions }: NavBarProps) {
+  const { viewer } = useViewerData();
   const [inboxOpen, setInboxOpen] = useState(false);
+  const [profileFor, setProfileFor] = useState<string | null>(null);
+  const [localName, setLocalName] = useState<{ viewerId: string; value: string } | null>(null);
+  const displayName = localName && localName.viewerId === viewer?.id ? localName.value : name;
+  const profileOpen = Boolean(viewer && profileFor === viewer.id);
 
   return (
     <>
@@ -112,13 +131,22 @@ export default function NavBar({ name, avatarUrl, onSearch, onQueryChange, cente
               >
                 <Inbox className="size-5" aria-hidden="true" />
               </button>
-              <AccountMenu name={name} avatarUrl={avatarUrl} />
+              <AccountMenu name={displayName} avatarUrl={avatarUrl} onEdit={() => setProfileFor(viewer?.id ?? null)} />
             </>
           )}
         </div>
       </header>
 
       {inboxOpen && <FriendList onClose={() => setInboxOpen(false)} />}
+      {profileOpen && viewer && (
+        <ProfileEditor
+          key={viewer.id}
+          viewer={viewer}
+          name={displayName}
+          onSaveName={(value) => setLocalName({ viewerId: viewer.id, value })}
+          onClose={() => setProfileFor(null)}
+        />
+      )}
     </>
   );
 }

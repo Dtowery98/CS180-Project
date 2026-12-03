@@ -9,10 +9,11 @@ const artwork = "/connections";
 type AddConnectionProps = {
   onSaved?: () => void;
   onClose?: () => void;
+  onSavingChange?: (saving: boolean) => void;
 };
 
-export default function AddConnection({ onSaved, onClose }: AddConnectionProps) {
-  const { values, setField, save, saving, error } = useConnectionsForm(onSaved);
+export default function AddConnection({ onSaved, onClose, onSavingChange }: AddConnectionProps) {
+  const { values, setField, save, saving, loading, error } = useConnectionsForm(onSaved, onSavingChange);
   return (   
     <div className="flex w-full overflow-x-auto">
       <section
@@ -60,6 +61,7 @@ export default function AddConnection({ onSaved, onClose }: AddConnectionProps) 
             type="button"
             aria-label="Close connections"
             onClick={onClose}
+            disabled={saving}
             className="absolute left-[766px] top-[6px] grid size-[55px] cursor-pointer place-items-center rounded-full border border-control-border bg-control-dark"          >
             <Image src={artwork + "/close.svg"} alt="" width={23} height={23} unoptimized />
           </button>
@@ -102,6 +104,7 @@ export default function AddConnection({ onSaved, onClose }: AddConnectionProps) 
                 )}
                 <input
                   type={type}
+                  disabled={loading || saving}
                                     value={values[id]}
                   onChange={(e) => setField(id, e.target.value)}
                   aria-label={label}
@@ -121,7 +124,7 @@ export default function AddConnection({ onSaved, onClose }: AddConnectionProps) 
         <Button
           text={saving ? "Saving..." : "Save"}
           onClick={save}
-          disabled={saving}
+          disabled={loading || saving}
           className="absolute left-[130px] top-[730px] grid h-[72px] w-[618px] place-items-center rounded-[36px] border border-[#d4d4d4] bg-[#f5f5f5] text-[28] leading-normal font-medium text-[#121212]"
         />
       </section>

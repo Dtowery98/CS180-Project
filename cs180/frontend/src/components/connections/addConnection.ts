@@ -1,5 +1,5 @@
 ﻿"use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getMyContacts, saveMyContacts } from "@/app/contacts/actions";
 
 export type FieldId = "discord" | "instagram" | "phone" | "snapchat";
@@ -19,22 +19,28 @@ export const connectionFields: {
 
 const empty: Record<FieldId, string> = { discord: "", instagram: "", phone: "", snapchat: "" };
 
-export function useConnectionsForm(onSaved?: () => void) {
+export function useConnectionsForm(onSaved?: () => void, onSavingChange?: (saving: boolean) => void) {
   const [values, setValues] = useState(empty);
   const [saving, setSaving] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const inFlight = useRef(false);
 
   // Pre-fill with anything this student saved before
   useEffect(() => {
     let cancelled = false;
-    getMyContacts().then((saved) => {
-      if (cancelled || !saved) return;
+    getMyContacts(true).then((saved) => {
+      if (cancelled) return;
+      setLoading(false);
+      if (!saved) return;
       setValues({
         discord: saved.discord ?? "",
         instagram: saved.instagram ? `@${saved.instagram}` : "",
         phone: saved.phone ?? "",
         snapchat: saved.snapchat ? `@${saved.snapchat}` : "",
       });
+    }, () => {
+      if (!cancelled) setError("Couldn't load your connections. Reopen the form to try again.");
     });
     return () => {
       cancelled = true;
@@ -46,16 +52,27 @@ export function useConnectionsForm(onSaved?: () => void) {
   }
 
   async function save() {
+    if (loading || inFlight.current) return;
+    inFlight.current = true;
     setSaving(true);
+    onSavingChange?.(true);
     setError("");
-    const result = await saveMyContacts(values);
-    setSaving(false);
-    if (result.error) {
-      setError(result.error);
+    try {
+      const result = await saveMyContacts(values);
+      if (result.error) {
+        setError(result.error);
+        return;
+      }
+    } catch {
+      setError("Couldn't save your connections. Please try again.");
       return;
+    } finally {
+      inFlight.current = false;
+      setSaving(false);
+      onSavingChange?.(false);
     }
     onSaved?.();
   }
 
-  return { values, setField, save, saving, error };
+  return { values, setField, save, saving, loading, error };
 }

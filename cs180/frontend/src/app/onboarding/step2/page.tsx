@@ -1,7 +1,6 @@
 ﻿"use client";
 
-import { useEffect, useRef, useState } from "react";
-import dynamic from "next/dynamic";
+import { useEffect, useRef } from "react";
 import Image from "next/image";
 import NumberFlow from "@number-flow/react";
 import Lenis from "lenis";
@@ -10,21 +9,16 @@ import { useViewerData } from "@/components/viewerData/viewerData";
 import Logo from "@/components/logo";
 import Button from "@/components/ui/button";
 import Calendar from "@/components/ui/calendar";
-import type { SectionResult } from "@/services/types";
-import { getFreeTimeSlots, sectionKey, sectionsToEvents } from "@/utils/schedule";
-import { addSection, getMySections, removeSection } from "./actions";
+import ClassSearch from "@/components/classSearch/lazyClassSearch";
+import { useSavedSchedule } from "@/components/classSearch/useSavedSchedule";
+import { getFreeTimeSlots, sectionsToEvents } from "@/utils/schedule";
 import styles from "./schedule.module.css";
 
 const assets = "/onboarding/schedule";
 
-// Ant Design's portal reads the current time when its module loads.
-const ClassSearch = dynamic(() => import("@/components/classSearch/classSearch"), { ssr: false });
-
 export default function OnboardingPage() {
   const scrollRef = useRef<HTMLElement>(null);
-  const [savedSections, setSections] = useState<SectionResult[] | null>(null);
-  const [busy, setBusy] = useState(true);
-  const [error, setError] = useState("");
+  const { savedSections, saving, loadError, error, retry, addSections, removeSavedSection } = useSavedSchedule();
   const { viewer } = useViewerData();
   const sections = savedSections ?? [];
 
@@ -40,58 +34,6 @@ export default function OnboardingPage() {
     });
     return () => scroll.destroy();
   }, []);
-
-  useEffect(() => {
-    getMySections()
-      .then(setSections)
-      .catch(() => setError("Couldn’t load your classes."))
-      .finally(() => setBusy(false));
-  }, []);
-
-  async function addSections(items: SectionResult[]) {
-    if (busy) return false;
-    setBusy(true);
-    setError("");
-    try {
-      for (const section of items) {
-        const key = sectionKey(section);
-        if (sections.some((item) => sectionKey(item) === key)) continue;
-        const result = await addSection(section.term_code, section.crn);
-        if (result.error) {
-          setError(result.error);
-          return false;
-        }
-        setSections((current) => [...(current ?? []), section]);
-      }
-      return true;
-    } catch {
-      setError("Couldn’t update your schedule.");
-      return false;
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function removeSavedSection(section: SectionResult) {
-    if (busy) return;
-    setBusy(true);
-    setError("");
-    try {
-      const result = await removeSection(section.term_code, section.crn);
-      if ("error" in result) {
-        setError(result.error);
-        return;
-      }
-      const removedCrns = new Set(result.removedCrns);
-      setSections((current) => current?.filter((item) =>
-        item.term_code !== section.term_code || !removedCrns.has(item.crn)
-      ) ?? null);
-    } catch {
-      setError("Couldn’t update your schedule.");
-    } finally {
-      setBusy(false);
-    }
-  }
 
   const freeHours = savedSections ? getFreeTimeSlots(sections.flatMap((section) => section.meetings)).size : 0;
   const events = sections.flatMap((section, index) =>
@@ -136,11 +78,16 @@ export default function OnboardingPage() {
           <div className={styles.search}>
             <ClassSearch
               saved={sections}
-              busy={busy}
+              busy={!savedSections || saving}
               onAdd={addSections}
               onRemove={removeSavedSection}
             />
             {error && <p className={styles.error} role="alert">{error}</p>}
+            {loadError && (
+              <p className={styles.error} role="alert">
+                Couldn&apos;t load your classes. <button type="button" className="cursor-pointer underline" onClick={retry}>Retry</button>
+              </p>
+            )}
           </div>
         </div>
       </header>

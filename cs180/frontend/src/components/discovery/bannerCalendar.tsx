@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, type ReactNode } from "react";
+import Image from "next/image";
 import { AnimatePresence, motion, usePresence, useReducedMotion } from "motion/react";
 import { UserRoundCheck } from "lucide-react";
 import Calendar, { type CalendarEvent } from "@/components/ui/calendar";
@@ -21,6 +22,12 @@ type BannerCalendarProps = {
     transitionScope?: string;
     onAdd?: () => void;              // clicked Add / Accept
     onClubsClick?: () => void;       // clicked Clubs (opens their clubs pop-up)
+    editor?: {
+        banner: ReactNode;
+        avatar: ReactNode;
+        details: ReactNode;
+        calendar: ReactNode;
+    };
 };
 
 function ImageLayer({ src, alt }: { src: string; alt: string }) {
@@ -48,9 +55,9 @@ function ImageLayer({ src, alt }: { src: string; alt: string }) {
     );
 }
 
-export default function BannerCalendar({ name, avatarUrl, bannerUrl, events, eventLayerKey, transitionScope, friendStatus = "none", loading = false, busy = false, hasSelection = false, onAdd, onClubsClick }: BannerCalendarProps) {
+export default function BannerCalendar({ name, avatarUrl, bannerUrl, events, eventLayerKey, transitionScope, friendStatus = "none", loading = false, busy = false, hasSelection = false, onAdd, onClubsClick, editor }: BannerCalendarProps) {
 
-        // What the Add button says and whether it can be clicked
+    // What the Add button says and whether it can be clicked
     const addLabel =
         friendStatus === "friends" ? "Friends"
         : friendStatus === "requested" ? "Requested"
@@ -58,8 +65,8 @@ export default function BannerCalendar({ name, avatarUrl, bannerUrl, events, eve
         : "Add";
     const canClick = name !== null && onAdd !== undefined && (friendStatus === "none" || friendStatus === "incoming");
     return (
-        <div aria-busy={busy} className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-3xl bg-calendar-surface lg:rounded-[calc(50*var(--frame-unit))]">
-            <div className="relative h-[min(273px,45%)] shrink-0 overflow-hidden [container-type:size] lg:h-[calc(273*var(--frame-unit))]">
+        <div aria-busy={busy} className={`flex min-h-0 min-w-0 flex-col overflow-hidden rounded-3xl bg-calendar-surface lg:rounded-[calc(50*var(--frame-unit))] ${editor ? "h-full" : ""}`}>
+            <div className={`relative shrink-0 overflow-hidden [container-type:size] ${editor ? "h-[clamp(205px,35dvh,273px)]" : "h-[min(273px,45%)] lg:h-[calc(273*var(--frame-unit))]"}`}>
                 <div className="absolute inset-0 isolate">
                     <AnimatePresence key={transitionScope} initial={false}>
                         <ImageLayer key={bannerUrl ?? DISCOVERY_BANNER} src={bannerUrl ?? DISCOVERY_BANNER} alt="" />
@@ -69,27 +76,32 @@ export default function BannerCalendar({ name, avatarUrl, bannerUrl, events, eve
                         style={{ backgroundImage: "linear-gradient(90deg, #000c 0%, #000a 46.154%, #0005 76.923%, transparent 100%)" }}
                     />
                 </div>
-                <div className="absolute left-[10px] top-[14%] isolate size-[55cqh] overflow-hidden rounded-full bg-white/10">
+                {editor?.banner}
+                <div className={`absolute left-[10px] top-[14%] isolate overflow-hidden rounded-full bg-white/10 ${editor ? "z-20 size-[min(37cqh,96px)]" : "size-[55cqh]"}`}>
                     <AnimatePresence key={transitionScope} initial={false}>
                         {avatarUrl && <ImageLayer key={avatarUrl} src={avatarUrl} alt={name ?? ""} />}
                     </AnimatePresence>
+                    {editor?.avatar}
                 </div>
-                <div className="absolute bottom-[6%] left-[min(22px,8cqh)]">
-                                        <button
+                {editor ? (
+                    <div className="absolute inset-x-3 bottom-3 z-20 sm:inset-x-5 sm:bottom-4">{editor.details}</div>
+                ) : (
+                  <div className="absolute bottom-[6%] left-[min(22px,8cqh)]">
+                    <button
                         type="button"
                         onClick={onAdd}
                         aria-label={addLabel}
                         disabled={!canClick}
                         className="flex h-[clamp(18px,17cqh,46px)] min-w-[clamp(52px,46cqh,126px)] items-center justify-center gap-1 whitespace-nowrap rounded-full border border-control-border bg-control-dark px-3 text-[clamp(10px,6.6cqh,18px)] font-medium text-[#fafafa] shadow-[0_3px_12px_#0005] disabled:cursor-default disabled:opacity-60"
                     >
-                        {canClick && <img src="/discovery/add.svg" alt="" className="size-[clamp(12px,9cqh,24px)]" />}
+                        {canClick && <Image src="/discovery/add.svg" alt="" width={24} height={24} className="size-[clamp(12px,9cqh,24px)]" />}
                         <ActionSwapCascadeText value={friendStatus}>{addLabel}</ActionSwapCascadeText>
                         {friendStatus === "friends" && (
                             <UserRoundCheck aria-hidden="true" className="size-[1em] shrink-0" />
                         )}
                     </button>
                     <div className="mt-0.5 flex items-center gap-2">
-                                                <p className="text-[clamp(14px,13.2cqh,36px)] font-semibold leading-none text-white">
+                        <p className="text-[clamp(14px,13.2cqh,36px)] font-semibold leading-none text-white">
                             {name ?? (loading ? "Loading matches…" : hasSelection ? null : "No matches yet")}
                         </p>
                         <button
@@ -101,10 +113,12 @@ export default function BannerCalendar({ name, avatarUrl, bannerUrl, events, eve
                             Clubs
                         </button>
                     </div>
-                </div>
+                  </div>
+                )}
             </div>
-            <div className="min-h-0 flex-1 [color-scheme:dark]">
+            <div className="relative min-h-0 flex-1 [color-scheme:dark]">
                 <Calendar fillHeight extraEvents={events} eventLayerKey={eventLayerKey} eventLayerScope={transitionScope} />
+                {editor?.calendar}
             </div>
         </div>
     );

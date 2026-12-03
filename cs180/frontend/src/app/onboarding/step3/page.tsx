@@ -1,54 +1,17 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import ClubPages from "@/components/onboardingNav/clubPages";
+import ClubPicker from "@/components/onboardingNav/clubPicker";
 import OnboardingNavbar from "@/components/onboardingNav/onboardingNav";
-import SearchBar from "@/components/ui/searchBar";
-import Button from "@/components/ui/button";
-import { getClubOptions, getMyClubIds, saveMyClubs } from "./actions";
-import type { ClubOption } from "@/services/types";
+import { useClubSelection } from "@/components/onboardingNav/useClubSelection";
 
 export default function OnboardingPage() {
     const router = useRouter();
-    const [allClubs, setAllClubs] = useState<ClubOption[]>([]);           // all 540 clubs
-    const [searchQuery, setSearchQuery] = useState("");
-    const [selectedClubs, setSelectedClubs] = useState<string[]>([]);    // picked club names
-    const [saving, setSaving] = useState(false);
-    const [error, setError] = useState("");
-
-    // On page load: get every club, and mark the ones this student already picked
-    useEffect(() => {
-        Promise.all([getClubOptions(), getMyClubIds()]).then(([clubs, myIds]) => {
-            setAllClubs(clubs);
-            setSelectedClubs(clubs.filter((club) => myIds.includes(club.id)).map((club) => club.name));
-        });
-    }, []);
-
-    // Page through the clubs matching the search text.
-    const query = searchQuery.trim().toLowerCase();
-    const matches = allClubs.filter((club) => club.name.toLowerCase().includes(query));
-
-    function toggleClub(club: string) {
-        setSelectedClubs((previous) =>
-            previous.includes(club)
-                ? previous.filter((name) => name !== club)
-                : [...previous, club]
-        );
-    }
+    const { options, selectedIds, toggle, save, saving, saveError, loadError, retry } = useClubSelection();
+    const count = selectedIds.length;
 
     async function handleContinue() {
-        setSaving(true);
-        setError("");
-        // the circle works with names; the database needs ids
-        const ids = allClubs.filter((club) => selectedClubs.includes(club.name)).map((club) => club.id);
-        const result = await saveMyClubs(ids);
-        setSaving(false);
-        if (result.error) {
-            setError(result.error);
-            return;
-        }
-        router.push("/onboarding/step4");
+        if (count && await save()) router.push("/onboarding/step4");
     }
 
     return (
@@ -61,25 +24,27 @@ export default function OnboardingPage() {
                     <h1 className="text-[clamp(2rem,5vh,3.625rem)] font-light leading-tight text-[#fefefe]">Pick clubs</h1>
                     <p className="mt-1 text-sm text-[#B0B2B8] sm:text-lg">Choose the communities you want to be part of.</p>
                 </div>
-                <SearchBar onQueryChange={setSearchQuery} className="w-full max-w-[520px] shrink-0" />
-                <ClubPages
-                    key={query}
-                    clubs={matches.map((club) => club.name)}
-                    searchQuery={query}
-                    selectedClubs={selectedClubs}
-                    onToggleClub={toggleClub}
-                />
-                {error && <p className="text-sm text-red-500">{error}</p>}
-                <Button
-                    text={saving
-                        ? "Saving..."
-                        : selectedClubs.length
-                            ? `Continue with ${selectedClubs.length} ${selectedClubs.length === 1 ? "club" : "clubs"}`
-                            : "Select a club to continue"}
-                    disabled={selectedClubs.length === 0 || saving}
+                {options ? (
+                    <ClubPicker options={options} selectedIds={selectedIds} onToggle={toggle} />
+                ) : (
+                    <div className="grid flex-1 place-content-center gap-2">
+                        {loadError ? (
+                            <>
+                                <p role="alert">Couldn&apos;t load your clubs.</p>
+                                <button type="button" className="cursor-pointer underline" onClick={retry}>Retry</button>
+                            </>
+                        ) : <p role="status">Loading clubs…</p>}
+                    </div>
+                )}
+                {saveError && <p role="alert" className="text-sm text-red-500">{saveError}</p>}
+                <button
+                    type="button"
+                    disabled={!options || count === 0 || saving}
                     onClick={handleContinue}
-                    className={`mx-auto flex min-h-12 w-full max-w-[520px] shrink-0 items-center justify-center rounded-full border border-control-border px-4 py-3 text-base sm:text-xl disabled:cursor-default ${selectedClubs.length ? "bg-control-light text-control-ink" : "bg-control-dark text-foreground"}`}
-                />
+                    className={`mx-auto flex min-h-12 w-full max-w-[520px] shrink-0 cursor-pointer items-center justify-center rounded-full border border-control-border px-4 py-3 text-base sm:text-xl disabled:cursor-default ${count ? "bg-control-light text-control-ink" : "bg-control-dark text-foreground"}`}
+                >
+                    {saving ? "Saving..." : count ? `Continue with ${count} ${count === 1 ? "club" : "clubs"}` : "Select a club to continue"}
+                </button>
             </section>
         </main>
     );
