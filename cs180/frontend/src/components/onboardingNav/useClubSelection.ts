@@ -3,8 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import { getClubOptions, getMyClubIds, saveMyClubs } from "@/app/onboarding/step3/actions";
 import type { ClubOption } from "@/services/types";
+import { loadClubCatalog } from "@/utils/catalog";
+import { useOnboardingSaves } from "./onboardingSaves";
 
 export function useClubSelection(onSavingChange?: (saving: boolean) => void) {
+  const onboarding = useOnboardingSaves();
+  const waitFor = onboarding?.waitFor;
   const [options, setOptions] = useState<ClubOption[] | null>(null);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [saving, setSaving] = useState(false);
@@ -15,7 +19,9 @@ export function useClubSelection(onSavingChange?: (saving: boolean) => void) {
 
   useEffect(() => {
     let active = true;
-    Promise.all([getClubOptions(true), getMyClubIds(true)]).then(([clubs, ids]) => {
+    const pending = waitFor?.("clubs");
+    const saved = pending ? pending.then(() => active ? getMyClubIds(true) : []) : getMyClubIds(true);
+    Promise.all([waitFor ? loadClubCatalog() : getClubOptions(true), saved]).then(([clubs, ids]) => {
       if (!active) return;
       setOptions(clubs);
       setSelectedIds(ids);
@@ -23,7 +29,7 @@ export function useClubSelection(onSavingChange?: (saving: boolean) => void) {
       if (active) setLoadError(true);
     });
     return () => { active = false; };
-  }, [loadAttempt]);
+  }, [loadAttempt, waitFor]);
 
   function retry() {
     setLoadError(false);

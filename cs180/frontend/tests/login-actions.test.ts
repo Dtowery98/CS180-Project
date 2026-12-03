@@ -31,13 +31,14 @@ describe("login and logout server actions", () => {
         expect(revalidatePath).not.toHaveBeenCalled();
     });
 
-    test("revalidates the app after a successful login", async () => {
+    test("redirects to discovery after a successful login", async () => {
         const result = { user: { id: "user-1", email: "student1@ucr.edu" }, error: null };
         (loginService as jest.Mock).mockResolvedValue(result);
 
-        await expect(login("student1@ucr.edu", "password123")).resolves.toEqual(result);
+        await login("student1@ucr.edu", "password123");
         expect(loginService).toHaveBeenCalled();
-        expect(revalidatePath).toHaveBeenCalledWith("/", "layout");
+        expect(redirect).toHaveBeenCalledWith("/discovery");
+        expect(revalidatePath).not.toHaveBeenCalled();
     });
 
     test("logs out, revalidates, and redirects to login", async () => {

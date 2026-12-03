@@ -398,6 +398,21 @@ export class FakeDatabase implements IDatabase {
             .map(section => this.buildSectionResult(section));
     }
 
+    async getSectionCatalog(): Promise<SectionResult[]> {
+        return this.sections.map((section) => this.buildSectionResult(section))
+            .sort((a, b) => a.course_code.localeCompare(b.course_code));
+    }
+
+    async addSections(userId: string, sections: Pick<SectionResult, "term_code" | "crn">[]): Promise<void> {
+        for (const item of sections) {
+            if (!this.sections.some((section) => section.term_code === item.term_code && section.crn === item.crn)) {
+                throw new Error("Section does not exist");
+            }
+        }
+        // addSection updates the in-memory records synchronously and ignores duplicates.
+        await Promise.all(sections.map((section) => this.addSection(userId, section.term_code, section.crn)));
+    }
+
     // -------------------------
     // STUDENT SCHEDULE METHODS
     // -------------------------

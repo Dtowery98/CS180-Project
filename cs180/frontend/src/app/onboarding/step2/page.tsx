@@ -12,6 +12,7 @@ import Calendar from "@/components/ui/calendar";
 import ClassSearch from "@/components/classSearch/lazyClassSearch";
 import { useSavedSchedule } from "@/components/classSearch/useSavedSchedule";
 import { getFreeTimeSlots, sectionsToEvents } from "@/utils/schedule";
+import { loadClubCatalog } from "@/utils/catalog";
 import styles from "./schedule.module.css";
 
 const assets = "/onboarding/schedule";
@@ -23,6 +24,7 @@ export default function OnboardingPage() {
   const sections = savedSections ?? [];
 
   useEffect(() => {
+    void loadClubCatalog().catch(() => {});
     const wrapper = scrollRef.current;
     if (!wrapper) return;
     const scroll = new Lenis({
@@ -79,6 +81,7 @@ export default function OnboardingPage() {
             <ClassSearch
               saved={sections}
               busy={!savedSections || saving}
+              useCatalog
               onAdd={addSections}
               onRemove={removeSavedSection}
             />

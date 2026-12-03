@@ -4,8 +4,12 @@ import { useEffect, useRef, useState } from "react";
 import { addSection, getMySections, removeSection } from "@/app/onboarding/step2/actions";
 import type { SectionResult } from "@/services/types";
 import { sectionKey } from "@/utils/schedule";
+import { saveOnboardingData, useOnboardingSaves } from "@/components/onboardingNav/onboardingSaves";
 
 export function useSavedSchedule() {
+  const background = useOnboardingSaves();
+  const waitFor = background?.waitFor;
+  const scheduleRetryVersion = background?.scheduleRetryVersion;
   const [savedSections, setSections] = useState<SectionResult[] | null>(null);
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState(false);
@@ -15,13 +19,14 @@ export function useSavedSchedule() {
 
   useEffect(() => {
     let active = true;
-    getMySections().then((sections) => {
+    const pending = waitFor?.("schedule");
+    (pending ? pending.then(() => active ? getMySections() : []) : getMySections()).then((sections) => {
       if (active) setSections(sections);
     }, () => {
       if (active) setLoadError(true);
     });
     return () => { active = false; };
-  }, [loadAttempt]);
+  }, [loadAttempt, scheduleRetryVersion, waitFor]);
 
   function retry() {
     setLoadError(false);
@@ -29,11 +34,23 @@ export function useSavedSchedule() {
   }
 
   async function addSections(items: SectionResult[]) {
-    if (!savedSections || inFlight.current) return false;
+    if (!savedSections || inFlight.current || background?.hasScheduleSave) return false;
+    const added = new Set(savedSections.map(sectionKey));
+    if (background) {
+      const newSections = items.filter((section) => !added.has(sectionKey(section)));
+      if (!newSections.length) return true;
+      const started = background.start("schedule", async () => {
+        await saveOnboardingData({
+          kind: "addSections",
+          sections: newSections.map(({ term_code, crn }) => ({ term_code, crn })),
+        });
+      });
+      if (started) setSections([...savedSections, ...newSections]);
+      return started;
+    }
     inFlight.current = true;
     setSaving(true);
     setError("");
-    const added = new Set(savedSections.map(sectionKey));
     try {
       for (const section of items) {
         const key = sectionKey(section);
@@ -57,7 +74,20 @@ export function useSavedSchedule() {
   }
 
   async function removeSavedSection(section: SectionResult) {
-    if (!savedSections || inFlight.current) return;
+    if (!savedSections || inFlight.current || background?.hasScheduleSave) return;
+    if (background) {
+      const { term_code, crn } = section;
+      background.start("schedule", async () => {
+        const { removedCrns } = await saveOnboardingData<{ removedCrns: string[] }>({
+          kind: "removeSection", section: { term_code, crn },
+        });
+        const removed = new Set(removedCrns);
+        setSections((current) => current?.filter((item) =>
+          item.term_code !== term_code || !removed.has(item.crn)
+        ) ?? null);
+      });
+      return;
+    }
     inFlight.current = true;
     setSaving(true);
     setError("");
@@ -79,5 +109,5 @@ export function useSavedSchedule() {
     }
   }
 
-  return { savedSections, saving, loadError, error, retry, addSections, removeSavedSection };
+  return { savedSections, saving: saving || Boolean(background?.hasScheduleSave), loadError, error, retry, addSections, removeSavedSection };
 }

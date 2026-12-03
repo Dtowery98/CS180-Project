@@ -2,10 +2,11 @@
 
 import { ConfigProvider, TreeSelect, theme } from "antd";
 import type { TreeSelectProps } from "antd";
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import Lenis from "lenis";
 import { searchSections } from "@/app/onboarding/step2/actions";
 import type { SectionResult } from "@/services/types";
+import { filterSectionCatalog, loadSectionCatalog } from "@/utils/catalog";
 import { hasScheduleConflict, linkedSections, sectionKey, sectionType } from "@/utils/schedule";
 import styles from "@/app/onboarding/step2/schedule.module.css";
 
@@ -21,22 +22,33 @@ function formatTime(section: SectionResult) {
 type ClassSearchProps = {
   saved: SectionResult[];
   busy: boolean;
+  useCatalog?: boolean;
   onAdd: (sections: SectionResult[]) => Promise<boolean>;
   onRemove: (section: SectionResult) => Promise<void>;
 };
 
-export default function ClassSearch({ saved, busy, onAdd, onRemove }: ClassSearchProps) {
+export default function ClassSearch({ saved, busy, useCatalog = false, onAdd, onRemove }: ClassSearchProps) {
   const [query, setQuery] = useState("");
   const [searchResult, setSearchResult] = useState<{ query: string; sections: SectionResult[]; error?: boolean } | null>(null);
   const [pending, setPending] = useState<SectionResult[]>([]);
-  const [expanded, setExpanded] = useState<string[]>([]);
+  const [expanded, setExpanded] = useState<{ query: string; keys: string[] }>();
+  const [catalog, setCatalog] = useState<Awaited<ReturnType<typeof loadSectionCatalog>>>();
   const [open, setOpen] = useState(false);
   const [timeConflict, setTimeConflict] = useState(false);
   const conflictId = useId();
   const searchTerm = query.trim();
 
   useEffect(() => {
-    if (!searchTerm) return;
+    if (!useCatalog) return;
+    let current = true;
+    loadSectionCatalog().then((rows) => {
+      if (current) setCatalog(rows);
+    }, () => { /* Server-side search stays available if the catalog fails. */ });
+    return () => { current = false; };
+  }, [useCatalog]);
+
+  useEffect(() => {
+    if (!searchTerm || catalog) return;
 
     let current = true;
     const timeout = window.setTimeout(async () => {
@@ -44,7 +56,6 @@ export default function ClassSearch({ saved, busy, onAdd, onRemove }: ClassSearc
         const sections = await searchSections(searchTerm);
         if (current) {
           setSearchResult({ query: searchTerm, sections });
-          setExpanded(sections.filter((section) => sectionType(section) === "Lecture").map(sectionKey));
         }
       } catch {
         if (current) {
@@ -56,10 +67,16 @@ export default function ClassSearch({ saved, busy, onAdd, onRemove }: ClassSearc
       current = false;
       window.clearTimeout(timeout);
     };
-  }, [searchTerm]);
+  }, [catalog, searchTerm]);
 
-  const result = searchResult?.query === searchTerm ? searchResult : null;
+  const localResult = useMemo(() => catalog && searchTerm
+    ? { sections: filterSectionCatalog(catalog, searchTerm), error: false }
+    : null, [catalog, searchTerm]);
+  const result = localResult ?? (searchResult?.query === searchTerm ? searchResult : null);
   const results = result?.sections ?? [];
+  const expandedKeys = expanded?.query === searchTerm
+    ? expanded.keys
+    : results.filter((section) => sectionType(section) === "Lecture").map(sectionKey);
   const sections = [...new Map([...saved, ...results].map((section) => [sectionKey(section), section])).values()];
   const lectures = sections.filter((section) => sectionType(section) === "Lecture");
   const groups = new Map(lectures.map((lecture) => [sectionKey(lecture), linkedSections(lecture, sections)]));
@@ -159,7 +176,9 @@ export default function ClassSearch({ saved, busy, onAdd, onRemove }: ClassSearc
     }
 
     setTimeConflict(false);
-    if (children.length) setExpanded((keys) => keys.includes(key) ? keys : [...keys, key]);
+    if (children.length && !expandedKeys.includes(key)) {
+      setExpanded({ query: searchTerm, keys: [...expandedKeys, key] });
+    }
     if (selected.length === types.size) {
       if (await onAdd(bundle)) {
         setPending([]);
@@ -237,8 +256,8 @@ export default function ClassSearch({ saved, busy, onAdd, onRemove }: ClassSearc
           filterTreeNode: false,
           autoClearSearchValue: false,
         }}
-        treeExpandedKeys={expanded}
-        onTreeExpand={(keys) => setExpanded(keys.map(String))}
+        treeExpandedKeys={expandedKeys}
+        onTreeExpand={(keys) => setExpanded({ query: searchTerm, keys: keys.map(String) })}
         popupRender={(menu) => (
           <>
             <div className={styles.searchHead}><span>Class</span><span>Time</span></div>

@@ -17,14 +17,8 @@ export async function login(
     const auth = createAuthProvider();
 
     const result = await loginService(auth, email, password);
-
-    if (result.error) {
-        return result;
-    }
-
-    revalidatePath("/", "layout");
-
-    return result;
+    if (result.error || !result.user) return result;
+    redirect("/discovery");
 }
 // ends the session (clears the auth cookies) and sends the user back to the login page
 export async function logout() {

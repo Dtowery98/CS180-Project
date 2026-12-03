@@ -2,6 +2,7 @@
 
 import { createAuthProvider, createDatabase } from "@/services/providers";
 import type { Contacts } from "@/services/types";
+import { CONTACT_PHONE_ERROR, isValidContactPhone } from "@/utils/contactValidation";
 
 type ContactsInput = { instagram?: string; discord?: string; phone?: string; snapchat?: string};
 
@@ -21,8 +22,8 @@ export async function saveMyContacts(input: ContactsInput): Promise<{ error?: st
     const phone = clean(input.phone);
     const snapchat = clean(input.snapchat)?.replace(/^@/, "") ?? null;
 
-    if (phone && !/^[0-9+()\-.\s]{7,20}$/.test(phone)) {
-        return { error: "That phone number doesn't look right." };
+    if (phone && !isValidContactPhone(phone)) {
+        return { error: CONTACT_PHONE_ERROR };
     }
 
     try {

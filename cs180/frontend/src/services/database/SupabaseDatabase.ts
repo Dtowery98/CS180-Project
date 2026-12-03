@@ -15,6 +15,11 @@ import type {
 const pairFilter = (a: string, b: string) =>
     `and(sender_id.eq.${a},receiver_id.eq.${b}),and(sender_id.eq.${b},receiver_id.eq.${a})`;
 
+const sectionColumns = `
+    term_code, crn, course_code, section, class_type, instructors, link_identifier,
+    courses(title), meetings(days, start_time, end_time, building, room)
+`;
+
 export class SupabaseDatabase implements IDatabase {
     async getProfile(userId: string): Promise<Profile | null> {
         const supabase = await createClient();
@@ -202,17 +207,7 @@ export class SupabaseDatabase implements IDatabase {
 
         const { data, error } = await supabase
             .from("sections")
-            .select(`
-                term_code,
-                crn,
-                course_code,
-                section,
-                class_type,
-                instructors,
-                link_identifier,
-                courses(title),
-                meetings(days, start_time, end_time, building, room)
-            `)
+            .select(sectionColumns)
             .ilike("course_code", `%${search}%`)
             .order("course_code")
             .limit(100);
@@ -220,6 +215,42 @@ export class SupabaseDatabase implements IDatabase {
         if (error) throw error;
 
         return data as unknown as SectionResult[];
+    }
+
+    async getSectionCatalog(): Promise<SectionResult[]> {
+        const supabase = await createClient();
+        const pageSize = 1000;
+        async function readPage(offset: number, count?: "exact") {
+            const result = await supabase.from("sections").select(sectionColumns, { count })
+                .order("course_code").order("term_code").order("crn")
+                .range(offset, offset + pageSize - 1);
+            if (result.error) throw result.error;
+            return { rows: result.data as unknown as SectionResult[], count: result.count };
+        }
+        const first = await readPage(0, "exact");
+        const sections = first.rows;
+        const stride = sections.length;
+        const total = first.count;
+        if (!stride || total === null) return sections;
+
+        // Keep the cold download moving without making all catalog queries at once.
+        for (let offset = stride; offset < total; offset += stride * 4) {
+            const offsets = [0, 1, 2, 3].map((page) => offset + page * stride)
+                .filter((start) => start < total);
+            const pages = await Promise.all(offsets.map((start) => readPage(start)));
+            sections.push(...pages.flatMap((page) => page.rows.slice(0, stride)));
+        }
+        return sections;
+    }
+
+    async addSections(userId: string, sections: Pick<SectionResult, "term_code" | "crn">[]): Promise<void> {
+        if (!sections.length) return;
+        const supabase = await createClient();
+        const { error } = await supabase.from("student_sections").upsert(
+            sections.map(({ term_code, crn }) => ({ student_id: userId, term_code, crn })),
+            { onConflict: "student_id,term_code,crn", ignoreDuplicates: true },
+        );
+        if (error) throw error;
     }
 
     async addSection(
@@ -272,17 +303,7 @@ export class SupabaseDatabase implements IDatabase {
         const { data, error } = await supabase
             .from("student_sections")
             .select(`
-                sections (
-                    term_code,
-                    crn,
-                    course_code,
-                    section,
-                    class_type,
-                    instructors,
-                    link_identifier,
-                    courses(title),
-                    meetings(days, start_time, end_time, building, room)
-                )
+                sections (${sectionColumns})
             `)
             .eq("student_id", userId);
 
@@ -384,21 +405,19 @@ export class SupabaseDatabase implements IDatabase {
     // Replace this students clubs with exactly this list
     async setMyClubs(userId: string, clubIds: number[]): Promise<void> {
         const supabase = await createClient();
-
-        // 1. clear their old picks
-        const { error: deleteError } = await supabase
-            .from("student_clubs")
-            .delete()
-            .eq("student_id", userId);
-        if (deleteError) throw deleteError;
-
-        // 2. insert the new picks (nothing to insert if they picked none)
         const uniqueIds = [...new Set(clubIds)];
-        if (uniqueIds.length === 0) return;
 
-        const { error: insertError } = await supabase
-            .from("student_clubs")
-            .insert(uniqueIds.map(clubId => ({ student_id: userId, club_id: clubId })));
-        if (insertError) throw insertError;
+        // Preserve the previous picks if adding a new one fails.
+        if (uniqueIds.length) {
+            const { error } = await supabase.from("student_clubs").upsert(
+                uniqueIds.map((club_id) => ({ student_id: userId, club_id })),
+                { onConflict: "student_id,club_id", ignoreDuplicates: true },
+            );
+            if (error) throw error;
+        }
+
+        const remove = supabase.from("student_clubs").delete().eq("student_id", userId);
+        const { error } = uniqueIds.length ? await remove.not("club_id", "in", `(${uniqueIds.join(",")})`) : await remove;
+        if (error) throw error;
     }
 }

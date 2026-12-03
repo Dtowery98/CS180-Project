@@ -30,7 +30,7 @@ export async function proxy(request: NextRequest) {
 
   // Checks the session; if the access token expired, Supabase refreshes it and setAll saves the new cookies.
   // Don't remove this line, or users get randomly logged out.
-  await supabase.auth.getUser();
+  await supabase.auth.getClaims();
 
   return response;
 }
