@@ -22,6 +22,9 @@ describe("getStudentIdsFor", () => {
 
         jest.mocked(createAuthProvider).mockReturnValue({
             getCurrentUser: mockGetCurrentUser,
+            login: jest.fn(),
+            signup: jest.fn(),
+            logout: jest.fn(),
         } as ReturnType<typeof createAuthProvider>);
 
         jest.mocked(createDatabase).mockReturnValue(
