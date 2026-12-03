@@ -73,11 +73,6 @@ const Login = () => {
                     w-[30vw] h-[10vh] text-2xl rounded-full"
                 />
                 <Button
-                    text="Forgot password?"
-                    onClick={() => router.push("/")}
-                    className="text-label hover:text-foreground text-2xl mt-3">
-                </Button>
-                <Button
                     text="Sign up"
                     onClick={() => router.push("/sign_up")}
                     className="bg-control-dark text-control-light px-6 py-3 hover:bg-field

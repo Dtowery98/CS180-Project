@@ -1,6 +1,5 @@
 "use client";
-// "Clubs" heading + chips. In edit mode: a + button that opens the same
-// SearchBar + ClubCircle picker as onboarding step 3, and an x on each chip.
+// Editing controls for the profile's clubs.
 import { useState } from "react";
 import { Plus, X } from "lucide-react";
 import ClubCircle from "@/components/onboardingNav/clubCircle";
@@ -11,11 +10,10 @@ import ProfileModal from "./profileModal";
 type ProfileClubsProps = {
   clubs: string[];    // the user's club names
   allClubs: string[]; // every club name, for the picker
-  editing: boolean;
   onChange: (clubs: string[]) => void;
 };
 
-export default function ProfileClubs({ clubs, allClubs, editing, onChange }: ProfileClubsProps) {
+export default function ProfileClubs({ clubs, allClubs, onChange }: ProfileClubsProps) {
   const [picking, setPicking] = useState(false);
   const [query, setQuery] = useState("");
 
@@ -31,42 +29,38 @@ export default function ProfileClubs({ clubs, allClubs, editing, onChange }: Pro
     <section>
       <div className="mb-3 flex items-center gap-3">
         <h2 className="text-2xl font-semibold text-[#fefefe]">Clubs</h2>
-        {editing && (
-          <button
-            type="button"
-            onClick={() => {
-              setQuery("");
-              setPicking(true);
-            }}
-            aria-label="Add clubs"
-            className="grid size-8 place-items-center rounded-full bg-control-light text-control-ink"
-          >
-            <Plus className="size-5" aria-hidden="true" />
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={() => {
+            setQuery("");
+            setPicking(true);
+          }}
+          aria-label="Add clubs"
+          className="grid size-8 place-items-center rounded-full bg-control-light text-control-ink"
+        >
+          <Plus className="size-5" aria-hidden="true" />
+        </button>
       </div>
 
       <div className="panel-scrollbar max-h-56 overflow-y-auto rounded-3xl bg-calendar-surface p-4">
         {clubs.length === 0 ? (
-          <p className="py-6 text-center text-sm text-label">{editing ? "Press + to add your clubs." : "No clubs yet."}</p>
+          <p className="py-6 text-center text-sm text-label">Press + to add your clubs.</p>
         ) : (
           <ul className="grid grid-cols-2 gap-3">
             {clubs.map((club, i) => (
               <li
                 key={club}
-                className={`relative flex min-w-0 items-center justify-center rounded-full px-5 py-3 text-sm font-semibold ${SCHEDULE_EVENT_COLORS[i % SCHEDULE_EVENT_COLORS.length]} ${editing ? "pr-9" : ""}`}
+                className={`relative flex min-w-0 items-center justify-center rounded-full py-3 pl-5 pr-9 text-sm font-semibold ${SCHEDULE_EVENT_COLORS[i % SCHEDULE_EVENT_COLORS.length]}`}
               >
                 <span className="truncate">{club}</span>
-                {editing && (
-                  <button
-                    type="button"
-                    onClick={() => toggle(club)}
-                    aria-label={`Remove ${club}`}
-                    className="absolute right-2 rounded-full p-1 hover:bg-black/10"
-                  >
-                    <X className="size-3.5" aria-hidden="true" />
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={() => toggle(club)}
+                  aria-label={`Remove ${club}`}
+                  className="absolute right-2 rounded-full p-1 hover:bg-black/10"
+                >
+                  <X className="size-3.5" aria-hidden="true" />
+                </button>
               </li>
             ))}
           </ul>
