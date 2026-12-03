@@ -1,7 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
-
+import { redirect } from "next/navigation";
 import { createAuthProvider, createDatabase } from "@/services/providers";
 import { signupService } from "@/services/auth/authService";
 
@@ -23,12 +22,6 @@ export async function signup(
         password,
         fullName
     );
-
-    if (result.error) {
-        return result;
-    }
-
-    revalidatePath("/", "layout");
-
-    return result;
+    if (result.error || !result.user) return result;
+    redirect("/onboarding/step1");
 }

@@ -96,9 +96,7 @@ export default function ConnectionsStep() {
             disabled={loading || saving}
             className="grid h-[clamp(40px,7dvh,56px)] w-full max-w-md place-items-center rounded-full border border-[#d4d4d4] bg-[#f5f5f5] text-xl font-medium text-[#121212]"
           />
-          <button type="button" onClick={next} className="text-[#9ca3af] underline-offset-4 hover:underline">
-            Skip for now
-          </button>
+          <Button href="/onboarding/step5" text="Skip for now" className="text-[#9ca3af] underline-offset-4 hover:underline" />
         </div>
       </section>
     </main>

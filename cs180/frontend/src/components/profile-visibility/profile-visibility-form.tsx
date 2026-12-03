@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
 import { ProfileOptionCard, type Visibility } from "./profile-option-card";
+import { useOnboardingSaves } from "@/components/onboardingNav/onboardingSaves";
 
 const profiles = [
     { value: "public", title: "Public profile", description: "Other UCR students can discover and view your profile." },
@@ -11,6 +12,7 @@ const profiles = [
 
 export function ProfileVisibilityForm() {
     const router = useRouter();
+    const unfinished = useOnboardingSaves()?.unfinished ?? false;
     const [visibility, setVisibility] = useState<Visibility | null>(null);
     const [isSaving, setIsSaving] = useState(false);
     const [error, setError] = useState("");
@@ -29,7 +31,7 @@ export function ProfileVisibilityForm() {
 
     function confirmProfile(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        if (visibility === null || isSaving) return;
+        if (visibility === null || isSaving || unfinished) return;
         setError("");
         setIsSaving(true);
 
@@ -65,7 +67,7 @@ export function ProfileVisibilityForm() {
 
             <button
                 type="submit"
-                disabled={isSaving || visibility === null}
+                disabled={isSaving || visibility === null || unfinished}
                 className={`mx-auto block h-[clamp(44px,8dvh,64px)] w-full max-w-[462px] shrink-0 cursor-pointer rounded-[36px] border border-control-border px-6 text-[clamp(18px,3.8dvh,28px)] leading-snug transition-colors enabled:hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white disabled:cursor-default motion-reduce:transition-none ${visibility === null ? "bg-control-dark text-foreground" : "bg-control-light text-control-ink"} ${isSaving ? "opacity-70" : ""}`}
             >
                 {isSaving ? "Confirming…" : "Confirm"}

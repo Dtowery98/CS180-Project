@@ -1,14 +1,18 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useEffect } from "react";
 import OnboardingNavbar from "@/components/onboardingNav/onboardingNav";
 import PictureUpload from "@/components/pictureUpload/pictureUpload";
 import Button from "@/components/ui/button";
 import { usePictureUploads } from "@/components/pictureUpload/usePictureUploads";
+import { loadSectionCatalog } from "@/utils/catalog";
 
 export default function OnboardingPage() {
   const router = useRouter();
   const { setPhoto, setBanner, save, saving, error } = usePictureUploads();
+
+  useEffect(() => { void loadSectionCatalog().catch(() => {}); }, []);
 
   async function handleContinue() {
     if (await save()) router.push("/onboarding/step2");

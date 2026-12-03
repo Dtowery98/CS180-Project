@@ -29,6 +29,9 @@ export async function getMyClubIds(requireLoaded = false): Promise<number[]> {
 
 // Save the student's picks (replaces any earlier ones)
 export async function saveMyClubs(clubIds: number[]): Promise<{ error?: string }> {
+    if (!Array.isArray(clubIds) || !clubIds.every(Number.isSafeInteger)) {
+        return { error: "Invalid club selection." };
+    }
     const user = await createAuthProvider().getCurrentUser();
     if (!user) return { error: "Please log in first." };
     try {

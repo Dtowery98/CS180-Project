@@ -1,17 +1,26 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useEffect } from "react";
 import ClubPicker from "@/components/onboardingNav/clubPicker";
 import OnboardingNavbar from "@/components/onboardingNav/onboardingNav";
 import { useClubSelection } from "@/components/onboardingNav/useClubSelection";
+import { saveOnboardingData, useOnboardingSaves } from "@/components/onboardingNav/onboardingSaves";
 
 export default function OnboardingPage() {
     const router = useRouter();
+    const background = useOnboardingSaves();
     const { options, selectedIds, toggle, save, saving, saveError, loadError, retry } = useClubSelection();
     const count = selectedIds.length;
 
+    useEffect(() => { router.prefetch("/onboarding/step4"); }, [router]);
+
     async function handleContinue() {
-        if (count && await save()) router.push("/onboarding/step4");
+        if (!options || !count) return;
+        const started = background
+            ? background.start("clubs", async () => { await saveOnboardingData({ kind: "clubs", ids: selectedIds }); })
+            : await save();
+        if (started) router.push("/onboarding/step4");
     }
 
     return (

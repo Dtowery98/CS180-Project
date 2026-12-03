@@ -3,21 +3,21 @@ import { useState } from "react";
 import LeftSide from "@/components/sign_up/leftPanelSignUp"
 import InputBox from "@/components/ui/singleLineTextBox"
 import Button from "@/components/ui/button";
-import { useRouter } from "next/navigation";
 import { useViewerData } from "@/components/viewerData/viewerData";
 import {signup} from "./actions";
 import { isUcrEmail, UCR_EMAIL_ERROR } from "@/services/auth/emailValidation";
 
 const SignUp = () => {
-    const router = useRouter();
     const { beginSignIn } = useViewerData();
 
     const [name, setName] = useState("");
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const [error, setError] = useState("");
+    const [submitting, setSubmitting] = useState(false);
 
     const handleSignup = async () => {
+        if (submitting) return;
         setError("");
 
         // Instant feedback before calling the server (the server checks again).
@@ -26,17 +26,18 @@ const SignUp = () => {
             return;
         }
 
+        setSubmitting(true);
         try {
             beginSignIn();
             const result = await signup(email, password, name);
 
             if (result.error) {
                 setError(result.error ?? "Something went wrong. Please try again.")
-            } else {
-                router.push("/onboarding/step1")
+                setSubmitting(false);
             }
         } catch {
             setError("Something went wrong. Please try again.");
+            setSubmitting(false);
         }
     };
 
@@ -80,13 +81,14 @@ const SignUp = () => {
                 )}
                 <Button
                     type="submit"
-                    text="Sign Up"
+                    text={submitting ? "Creating account…" : "Sign Up"}
+                    disabled={submitting}
                     className="bg-control-light text-control-ink px-6 py-3 hover:bg-control-light/90
                     w-[30vw] h-[10vh] text-2xl rounded-full">
                 </Button>
                 <Button
                     text="Already have an account?"
-                    onClick={() => router.push("/login")}
+                    href="/login"
                     className="text-label hover:text-foreground text-2xl mt-3">
                 </Button>
             </form>

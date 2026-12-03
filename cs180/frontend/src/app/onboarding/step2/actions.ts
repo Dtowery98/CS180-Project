@@ -42,6 +42,20 @@ export async function addSection(
     }
 }
 
+export async function addSectionBundle(
+    sections: Pick<SectionResult, "term_code" | "crn">[],
+): Promise<ActionResult> {
+    const user = await createAuthProvider().getCurrentUser();
+    if (!user) return { error: "Please log in to add your sections" };
+    try {
+        await createDatabase().addSections(user.id, sections);
+        return {};
+    } catch (error) {
+        console.error("addSectionBundle error:", error);
+        return { error: "Couldn't add sections. Please try again." };
+    }
+}
+
 export async function removeSection(
     termCode: string,
     crn: string

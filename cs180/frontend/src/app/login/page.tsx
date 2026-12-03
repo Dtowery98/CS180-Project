@@ -4,22 +4,23 @@ import { useState } from "react";
 import LeftSide from "@/components/login/leftPanelLogin"
 import InputBox from "@/components/ui/singleLineTextBox"
 import Button from "@/components/ui/button";
-import { useRouter } from "next/navigation";
 import { useViewerData } from "@/components/viewerData/viewerData";
 
 // login from .actions
 import {login} from "./actions";
 
 const Login = () => {
-    const router = useRouter();
     const { beginSignIn } = useViewerData();
 
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const [error, setError] = useState("");
+    const [submitting, setSubmitting] = useState(false);
 
     const handleLogin = async () => {
+        if (submitting) return;
         setError("");
+        setSubmitting(true);
 
         try {
             beginSignIn();
@@ -27,11 +28,11 @@ const Login = () => {
 
             if (result.error) {
                 setError(result.error ?? "Something went wrong. Please try again.")
-            } else {
-                router.push("/discovery")
+                setSubmitting(false);
             }
         } catch {
             setError("Something went wrong. Please try again.");
+            setSubmitting(false);
         }
     };
 
@@ -45,7 +46,7 @@ const Login = () => {
             <h1 className="text-[#D4D4D4] text-center text-[20px] sm:text-[20px] md:text-[22px] lg:text-[25px] xl:text-[25px]">
                 Log in with UCR email
             </h1>
-            <form className="flex flex-col items-center justify-center mt-4">
+            <form className="flex flex-col items-center justify-center mt-4" onSubmit={(event) => { event.preventDefault(); void handleLogin(); }}>
                 <InputBox 
                     placeholder="Email" 
                     type="email"
@@ -67,14 +68,15 @@ const Login = () => {
                 )}
 
                 <Button
-                    text="Log in"
-                    onClick={handleLogin}
+                    type="submit"
+                    text={submitting ? "Logging in…" : "Log in"}
+                    disabled={submitting}
                     className="bg-control-light text-control-ink px-6 py-3 hover:bg-control-light/90
                     w-[30vw] h-[10vh] text-2xl rounded-full"
                 />
                 <Button
                     text="Sign up"
-                    onClick={() => router.push("/sign_up")}
+                    href="/sign_up"
                     className="bg-control-dark text-control-light px-6 py-3 hover:bg-field
                     border-control-border border-2 border-solid
                     w-[30vw] h-[10vh] text-2xl rounded-full mt-4">

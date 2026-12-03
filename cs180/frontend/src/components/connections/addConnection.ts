@@ -1,6 +1,8 @@
 ﻿"use client";
 import { useEffect, useRef, useState } from "react";
 import { getMyContacts, saveMyContacts } from "@/app/contacts/actions";
+import { saveOnboardingData, useOnboardingSaves } from "@/components/onboardingNav/onboardingSaves";
+import { CONTACT_PHONE_ERROR, isValidContactPhone } from "@/utils/contactValidation";
 
 export type FieldId = "discord" | "instagram" | "phone" | "snapchat";
 
@@ -20,6 +22,8 @@ export const connectionFields: {
 const empty: Record<FieldId, string> = { discord: "", instagram: "", phone: "", snapchat: "" };
 
 export function useConnectionsForm(onSaved?: () => void, onSavingChange?: (saving: boolean) => void) {
+  const background = useOnboardingSaves();
+  const waitFor = background?.waitFor;
   const [values, setValues] = useState(empty);
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -29,7 +33,8 @@ export function useConnectionsForm(onSaved?: () => void, onSavingChange?: (savin
   // Pre-fill with anything this student saved before
   useEffect(() => {
     let cancelled = false;
-    getMyContacts(true).then((saved) => {
+    const pending = waitFor?.("connections");
+    (pending ? pending.then(() => cancelled ? null : getMyContacts(true)) : getMyContacts(true)).then((saved) => {
       if (cancelled) return;
       setLoading(false);
       if (!saved) return;
@@ -45,7 +50,7 @@ export function useConnectionsForm(onSaved?: () => void, onSavingChange?: (savin
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [waitFor]);
 
   function setField(id: FieldId, value: string) {
     setValues((prev) => ({ ...prev, [id]: value }));
@@ -53,6 +58,17 @@ export function useConnectionsForm(onSaved?: () => void, onSavingChange?: (savin
 
   async function save() {
     if (loading || inFlight.current) return;
+    if (background) {
+      setError("");
+      if (!isValidContactPhone(values.phone)) {
+        setError(CONTACT_PHONE_ERROR);
+        return;
+      }
+      if (background.start("connections", async () => {
+        await saveOnboardingData({ kind: "connections", values });
+      })) onSaved?.();
+      return;
+    }
     inFlight.current = true;
     setSaving(true);
     onSavingChange?.(true);

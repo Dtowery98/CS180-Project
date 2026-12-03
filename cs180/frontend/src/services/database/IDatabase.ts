@@ -36,8 +36,10 @@ export interface IDatabase {
     declineFriendRequest(receiverId: string, senderId: string): Promise<void>;
     // Courses and sections
     searchSections(query: string): Promise<SectionResult[]>;
+    getSectionCatalog(): Promise<SectionResult[]>;
 
     // Student schedules
+    addSections(userId: string, sections: Pick<SectionResult, "term_code" | "crn">[]): Promise<void>;
     addSection(
         userId: string,
         termCode: string,
