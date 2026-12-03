@@ -27,8 +27,11 @@ function ClubCircle({ clubs, totalMatches, searchQuery = "", selectedClubs, onTo
             slots.map((club, index) => {
                 if (!wave && !matchingClubs.includes(club)) return null;
                 const angle = (index * 60 - 90) * Math.PI / 180;
-                const circleClass = `w-full h-full rounded-full ${selectedClubs.includes(club) ? "bg-[#73BBFF]" : "bg-gray-50"} text-black text-[clamp(0.625rem,4.2cqw,1.25rem)] leading-tight px-[10%] flex items-center justify-center text-center`;
-                const label = highlightMatch(club, query, selectedClubs.includes(club));
+                const selected = selectedClubs.includes(club);
+                const background = wave ? "bg-gray-50 data-selected:bg-[#73BBFF]" : selected ? "bg-[#73BBFF]" : "bg-gray-50";
+                const circleClass = `w-full h-full rounded-full ${background} text-black text-[clamp(0.625rem,4.2cqw,1.25rem)] leading-tight px-[10%] flex items-center justify-center text-center`;
+                const label = highlightMatch(club, query, selected);
+                const WaveCircle = onToggleClub ? "button" : "div";
                 return (
                     <div
                         key={wave ? index : club}
@@ -41,24 +44,32 @@ function ClubCircle({ clubs, totalMatches, searchQuery = "", selectedClubs, onTo
                         }}
                     >
                         <div className="size-full">
-                            {onToggleClub ? (
+                            {wave ? (
+                                <WaveCircle
+                                    type={onToggleClub ? "button" : undefined}
+                                    onClick={onToggleClub && (() => onToggleClub(club))}
+                                    aria-pressed={onToggleClub ? selected : undefined}
+                                    data-club-wave-circle
+                                    data-selected={selected || undefined}
+                                    className={`${circleClass} ${onToggleClub ? "cursor-pointer" : ""}`}
+                                >
+                                    <span
+                                        data-club-wave-label
+                                        data-long={club.length > LONG_CLUB_NAME_LENGTH || undefined}
+                                        className="min-w-0 wrap-anywhere data-long:text-[clamp(0.5rem,3.2cqw,0.95rem)]"
+                                    >
+                                        <span data-club-wave-text hidden={Boolean(query)}>{club}</span>
+                                        {query && <span data-club-wave-highlight>{label}</span>}
+                                    </span>
+                                </WaveCircle>
+                            ) : onToggleClub ? (
                                 <Button
                                     text={label}
                                     onClick={() => onToggleClub(club)}
                                     className={circleClass}
                                 />
                             ) : (
-                                <div className={circleClass} data-club-wave-circle={wave || undefined}>
-                                    {wave ? (
-                                        <span
-                                            data-club-wave-label
-                                            data-long={club.length > LONG_CLUB_NAME_LENGTH || undefined}
-                                            className="min-w-0 wrap-anywhere data-long:text-[clamp(0.5rem,3.2cqw,0.95rem)]"
-                                        >
-                                            {club}
-                                        </span>
-                                    ) : label}
-                                </div>
+                                <div className={circleClass}>{label}</div>
                             )}
                         </div>
                     </div>

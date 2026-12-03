@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import ClubCircle from "@/components/onboardingNav/clubCircle";
+import ClubPages from "@/components/onboardingNav/clubPages";
 import OnboardingNavbar from "@/components/onboardingNav/onboardingNav";
 import SearchBar from "@/components/ui/searchBar";
 import Button from "@/components/ui/button";
@@ -25,10 +25,9 @@ export default function OnboardingPage() {
         });
     }, []);
 
-    // Clubs whose name contains the search text; the circle shows the first 6
+    // Page through the clubs matching the search text.
     const query = searchQuery.trim().toLowerCase();
     const matches = allClubs.filter((club) => club.name.toLowerCase().includes(query));
-    const visibleClubs = matches.slice(0, 6).map((club) => club.name);
 
     function toggleClub(club: string) {
         setSelectedClubs((previous) =>
@@ -63,10 +62,10 @@ export default function OnboardingPage() {
                     <p className="mt-1 text-sm text-[#B0B2B8] sm:text-lg">Choose the communities you want to be part of.</p>
                 </div>
                 <SearchBar onQueryChange={setSearchQuery} className="w-full max-w-[520px] shrink-0" />
-                <ClubCircle
-                    clubs={visibleClubs}
-                    totalMatches={matches.length}
-                    searchQuery={searchQuery}
+                <ClubPages
+                    key={query}
+                    clubs={matches.map((club) => club.name)}
+                    searchQuery={query}
                     selectedClubs={selectedClubs}
                     onToggleClub={toggleClub}
                 />
