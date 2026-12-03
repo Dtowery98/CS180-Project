@@ -159,3 +159,8 @@ export type FriendStatus =
     | "incoming"
     | "friends"
     | "declined";
+
+// What the Discovery search is filtering by: one class or one club
+export type DiscoveryFilter =
+    | { kind: "class"; code: string }               // e.g. "CS 180"
+    | { kind: "club"; id: number; name: string };
