@@ -5,12 +5,14 @@ import LeftSide from "@/components/login/leftPanelLogin"
 import InputBox from "@/components/ui/singleLineTextBox"
 import Button from "@/components/ui/button";
 import { useRouter } from "next/navigation";
+import { useViewerData } from "@/components/viewerData/viewerData";
 
 // login from .actions
 import {login} from "./actions";
 
 const Login = () => {
     const router = useRouter();
+    const { beginSignIn } = useViewerData();
 
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
@@ -20,6 +22,7 @@ const Login = () => {
         setError("");
 
         try {
+            beginSignIn();
             const result = await login(email, password);
 
             if (result.error) {

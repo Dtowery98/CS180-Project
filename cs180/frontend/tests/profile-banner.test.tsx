@@ -12,7 +12,9 @@ function renderBanner(props: Partial<Parameters<typeof ProfileBanner>[0]> = {}) 
 test("shows your banner and photo", () => {
   const { container } = renderBanner();
 
-  expect(screen.getByRole("img", { name: "Alex Smith" })).toHaveAttribute("src", "/alex.png");
+  const portrait = container.querySelector('img[src="/alex.png"]')!;
+  fireEvent.load(portrait);
+  expect(screen.getByRole("img", { name: "Alex Smith" })).toBe(portrait);
   expect(container.querySelector("img[alt='']")).toHaveAttribute("src", "/my-banner.png");
 });
 

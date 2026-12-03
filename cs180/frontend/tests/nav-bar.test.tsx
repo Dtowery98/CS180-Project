@@ -1,5 +1,7 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render as renderComponent, screen } from "@testing-library/react";
+import type { ReactElement } from "react";
 import NavBar from "@/components/navBar/navBar";
+import { ViewerDataProvider } from "@/components/viewerData/viewerData";
 
 jest.mock("../src/app/login/actions", () => ({ logout: jest.fn() }));
 // The inbox modal has its own tests; keep this test about the bar.
@@ -11,6 +13,10 @@ jest.mock("../src/components/friendList/friendList", () => ({
     </div>
   ),
 }));
+
+function render(component: ReactElement) {
+  return renderComponent(component, { wrapper: ViewerDataProvider });
+}
 
 test("shows your photo and name as a link to your profile", () => {
   render(<NavBar name="Alex Smith" avatarUrl="/alex.png" />);
@@ -27,6 +33,19 @@ test("falls back to placeholder art when you have no photo", () => {
 
   const photo = screen.getByRole("link", { name: "Alex Smith" }).querySelector("img");
   expect(photo).toHaveAttribute("src", "/Circular-visual-01.svg");
+});
+
+test("reserves avatar space without showing default art while the profile or photo loads", () => {
+  const { rerender } = render(<NavBar name="" avatarUrl={undefined} />);
+  expect(screen.getByRole("link", { name: "My profile" }).querySelector("img")).toBeNull();
+
+  rerender(<NavBar name="Alex Smith" avatarUrl="/alex.png" />);
+  const profile = screen.getByRole("link", { name: "Alex Smith" });
+  const photo = profile.querySelector("img")!;
+  expect(photo).toHaveAttribute("src", "/alex.png");
+  expect(profile.querySelector('[src="/Circular-visual-01.svg"]')).toBeNull();
+  fireEvent.error(photo);
+  expect(profile.querySelector('[src="/Circular-visual-01.svg"]')).toBeInTheDocument();
 });
 
 test("passes typing and trimmed searches to the page", () => {

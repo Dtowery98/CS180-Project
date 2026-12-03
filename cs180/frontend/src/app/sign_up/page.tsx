@@ -4,10 +4,12 @@ import LeftSide from "@/components/sign_up/leftPanelSignUp"
 import InputBox from "@/components/ui/singleLineTextBox"
 import Button from "@/components/ui/button";
 import { useRouter } from "next/navigation";
+import { useViewerData } from "@/components/viewerData/viewerData";
 import {signup} from "./actions";
 
 const SignUp = () => {
     const router = useRouter();
+    const { beginSignIn } = useViewerData();
 
     const [name, setName] = useState("");
     const [email, setEmail] = useState("");
@@ -18,6 +20,7 @@ const SignUp = () => {
         setError("");
 
         try {
+            beginSignIn();
             const result = await signup(email, password, name);
 
             if (result.error) {

@@ -1,13 +1,12 @@
 "use client";
 
 import Image from "next/image";
-import { type PointerEvent, useEffect, useRef, useState } from "react";
+import { type PointerEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import Lenis from "lenis";
 import Logo from "@/components/logo";
 import ConnectionGrid from "@/components/connections/view/ConnectionGrid";
-import { acceptFriendRequest, getFriends, getIncomingRequests, removeFriend } from "@/app/friends/actions";
-import { getMyProfile } from "@/app/matches/actions";
-import type { Friend, FriendRequest, Profile } from "@/services/types";
+import { acceptFriendRequest, removeFriend } from "@/app/friends/actions";
+import { useInboxData, useViewerData } from "@/components/viewerData/viewerData";
 import { contactsToCards } from "@/utils/contactCards";
 import { matchesSearch, normalizeSearch } from "@/utils/search-highlight";
 import type { FollowCardProps } from "./FollowCard";
@@ -19,27 +18,21 @@ const avatarOr = (url: string | null, i: number) => url ?? `/Circular-visual-0${
 // The inbox modal: your friends, incoming friend requests and each friend's contacts,
 // shown over a dimmed black backdrop so the modal stays in focus.
 export default function FriendList({ onClose }: { onClose: () => void }) {
+  const { viewer, loadInbox, invalidateInbox } = useViewerData();
+  const { inbox, inboxError } = useInboxData();
+  const viewerId = viewer?.id;
   const [tab, setTab] = useState<"friends" | "requests">("friends");
-  const [friends, setFriends] = useState<Friend[]>([]);
-  const [requests, setRequests] = useState<FriendRequest[]>([]);
-  const [me, setMe] = useState<Profile | null>(null);
-  const [openFriend, setOpenFriend] = useState<Friend | null>(null);
-
-  // Load friends + incoming requests (also re-run after Accept/Decline)
-  function refresh() {
-    return Promise.all([getFriends(), getIncomingRequests()]).then(([friendList, requestList]) => {
-      setFriends(friendList);
-      setRequests(requestList);
-    });
-  }
+  const [openFriendId, setOpenFriendId] = useState<string | null>(null);
+  const openFriend = inbox?.friends.find((friend) => friend.id === openFriendId);
 
   useEffect(() => {
-    Promise.all([getFriends(), getIncomingRequests()]).then(([friendList, requestList]) => {
-      setFriends(friendList);
-      setRequests(requestList);
-    });
-    getMyProfile().then(setMe);
-  }, []);
+    if (viewerId) loadInbox();
+  }, [loadInbox, viewerId]);
+
+  function refresh() {
+    invalidateInbox();
+    loadInbox();
+  }
 
   // Keep the page behind the modal from scrolling while it's open
   useEffect(() => {
@@ -54,7 +47,7 @@ export default function FriendList({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (e.key !== "Escape") return;
-      if (openFriend) setOpenFriend(null);
+      if (openFriend) setOpenFriendId(null);
       else onClose();
     }
     window.addEventListener("keydown", onKey);
@@ -67,7 +60,7 @@ export default function FriendList({ onClose }: { onClose: () => void }) {
       alert(result.error);
       return;
     }
-    await refresh();
+    refresh();
   }
 
   async function decline(senderId: string) {
@@ -76,20 +69,20 @@ export default function FriendList({ onClose }: { onClose: () => void }) {
       alert(result.error);
       return;
     }
-    await refresh();
+    refresh();
   }
 
-  const friendCards: FollowCardProps[] = friends.map((friend, i) => ({
+  const friendCards: FollowCardProps[] = (inbox?.friends ?? []).map((friend, i) => ({
     id: friend.id,
     name: friend.full_name,
     avatar: avatarOr(friend.avatar_url, i),
     banner: friend.banner_url ?? BANNER,
     courses: [],
-    onOpen: () => setOpenFriend(friend),
-    actions: [{ label: "Contact info", onClick: () => setOpenFriend(friend) }],
+    onOpen: () => setOpenFriendId(friend.id),
+    actions: [{ label: "Contact info", onClick: () => setOpenFriendId(friend.id) }],
   }));
 
-  const requestCards: FollowCardProps[] = requests.map((request, i) => ({
+  const requestCards: FollowCardProps[] = (inbox?.requests ?? []).map((request, i) => ({
     id: request.sender_id,
     name: request.full_name,
     avatar: avatarOr(request.avatar_url, i),
@@ -102,6 +95,14 @@ export default function FriendList({ onClose }: { onClose: () => void }) {
   }));
 
   const contactCards = contactsToCards(openFriend?.contacts ?? null);
+  let status: ReactNode;
+  if (!inbox) {
+    if (inboxError) {
+      status = <div role="alert">{inboxError} <button type="button" className="underline" onClick={() => loadInbox()}>Retry</button></div>;
+    } else {
+      status = <p role="status">{viewer === null ? "Sign in to view your circle." : "Loading your circle…"}</p>;
+    }
+  }
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onClick={onClose}>
@@ -112,15 +113,16 @@ export default function FriendList({ onClose }: { onClose: () => void }) {
         className="panel-scrollbar mx-auto max-h-[calc(100dvh-48px)] w-full max-w-[876px] overflow-y-auto overscroll-y-contain rounded-[48px]"
       >
         <FollowListPanel
-          title={me ? `${me.full_name}'s circle` : "Your circle"}
+          title={viewer?.name ? `${viewer.name}'s circle` : "Your circle"}
           tabs={[
-            { id: "friends", label: `${friends.length} Friends` },
-            { id: "requests", label: `${requests.length} Requests` },
+            { id: "friends", label: inbox ? `${inbox.friends.length} Friends` : "Friends" },
+            { id: "requests", label: inbox ? `${inbox.requests.length} Requests` : "Requests" },
           ]}
           activeTab={tab}
           onTabChange={(id) => setTab(id as "friends" | "requests")}
           onClose={onClose}
           cards={tab === "friends" ? friendCards : requestCards}
+          status={status}
         />
       </div>
 
@@ -130,7 +132,7 @@ export default function FriendList({ onClose }: { onClose: () => void }) {
           className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4"
           onClick={(e) => {
             e.stopPropagation();
-            setOpenFriend(null);
+            setOpenFriendId(null);
           }}
         >
           <div
@@ -143,7 +145,7 @@ export default function FriendList({ onClose }: { onClose: () => void }) {
               <h2 className="text-2xl font-semibold text-[#fafafa]">{openFriend.full_name}</h2>
               <button
                 type="button"
-                onClick={() => setOpenFriend(null)}
+                onClick={() => setOpenFriendId(null)}
                 className="rounded-full border border-control-border bg-control-dark px-4 py-2 text-[#fafafa]"
               >
                 Close
@@ -170,6 +172,7 @@ type FollowListProps = {
   activeTab?: string;
   onTabChange?: (id: string) => void;
   onClose?: () => void;
+  status?: ReactNode;
 };
 
 // The panel itself (title, tabs, search, card grid). FriendList wraps it as a modal;
@@ -181,6 +184,7 @@ export function FollowListPanel({
   activeTab = "friends",
   onTabChange,
   onClose,
+  status,
 }: FollowListProps) {
   const [search, setSearch] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -293,7 +297,7 @@ export function FollowListPanel({
           onScroll={updateScrollEffects}
           className="scrollbar-hide absolute top-[260px] right-[24px] bottom-0 left-0 overflow-x-hidden overflow-y-auto overscroll-y-contain pt-7 pb-[var(--follow-list-fade)] pl-[53px]"
         >
-          <FollowGrid cards={matches} query={query} />
+          {status ?? <FollowGrid cards={matches} query={query} />}
         </div>
         <div ref={topFadeRef} aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-[260px] h-7 bg-linear-to-b from-background to-transparent opacity-0" />
         <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-[var(--follow-list-fade)] bg-linear-to-b from-transparent to-background" />
@@ -307,7 +311,7 @@ export function FollowListPanel({
             <div className="w-1.5 rounded-full bg-[#3d3b40] group-hover:bg-control-border" />
           </div>
         </div>
-        <p role="status" className="sr-only">{matches.length} results</p>
+        {!status && <p role="status" className="sr-only">{matches.length} results</p>}
       </section>
     </div>
   );

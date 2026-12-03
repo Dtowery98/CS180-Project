@@ -1,18 +1,16 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { useState } from "react";
 import FriendList, { FollowListPanel } from "@/components/friendList/friendList";
-import { acceptFriendRequest, getFriends, getIncomingRequests, removeFriend } from "@/app/friends/actions";
-import { getMyProfile } from "@/app/matches/actions";
+import { acceptFriendRequest, removeFriend } from "@/app/friends/actions";
+import { ViewerDataProvider, ViewerSeed, useViewerData } from "@/components/viewerData/viewerData";
 import type { Friend, FriendRequest } from "@/services/types";
 
 // Lenis only ships as an ES module, and smooth scrolling isn't what we're testing.
 jest.mock("lenis", () => ({ __esModule: true, default: jest.fn(() => ({ destroy: jest.fn(), scrollTo: jest.fn() })) }));
 jest.mock("../src/app/friends/actions", () => ({
   acceptFriendRequest: jest.fn(),
-  getFriends: jest.fn(),
-  getIncomingRequests: jest.fn(),
   removeFriend: jest.fn(),
 }));
-jest.mock("../src/app/matches/actions", () => ({ getMyProfile: jest.fn() }));
 
 const jamie: Friend = {
   id: "f1",
@@ -22,17 +20,29 @@ const jamie: Friend = {
 };
 const sam: Friend = { id: "f2", full_name: "Sam Park", avatar_url: "/sam.png", contacts: null };
 const riley: FriendRequest = { sender_id: "r1", full_name: "Riley Chen", avatar_url: null, created_at: "2026-11-01T00:00:00Z" };
+const viewer = { id: "user-1", name: "Alex Smith", avatarUrl: null, bannerUrl: null };
+const mockFetch = jest.fn();
+const originalFetch = global.fetch;
+
+function inboxResponse(friends = [jamie, sam], requests = [riley], viewerId = viewer.id) {
+  return { ok: true, json: async () => ({ viewerId, friends, requests }) };
+}
 
 beforeEach(() => {
-  jest.mocked(getFriends).mockResolvedValue([jamie, sam]);
-  jest.mocked(getIncomingRequests).mockResolvedValue([riley]);
-  jest.mocked(getMyProfile).mockResolvedValue({ id: "user-1", email: "student1@ucr.edu", full_name: "Alex Smith", avatar_url: null });
+  global.fetch = mockFetch;
+  mockFetch.mockReset().mockResolvedValue(inboxResponse());
   jest.mocked(acceptFriendRequest).mockResolvedValue({});
   jest.mocked(removeFriend).mockResolvedValue({});
 });
 
+afterEach(() => { global.fetch = originalFetch; });
+
+function renderInbox(onClose = jest.fn()) {
+  return render(<ViewerDataProvider><ViewerSeed viewer={viewer} /><FriendList onClose={onClose} /></ViewerDataProvider>);
+}
+
 async function openInbox(onClose = jest.fn()) {
-  render(<FriendList onClose={onClose} />);
+  renderInbox(onClose);
   await screen.findByRole("heading", { name: "Alex Smith's circle" });
   await screen.findByRole("button", { name: "2 Friends" });
   return onClose;
@@ -56,6 +66,86 @@ test("loads your friends and the count of each tab", async () => {
   expect(screen.queryByRole("heading", { name: "Riley Chen" })).not.toBeInTheDocument();
 });
 
+function InboxHarness() {
+  const [open, setOpen] = useState(false);
+  const { loadInbox, seedViewer } = useViewerData();
+  return (
+    <>
+      <ViewerSeed viewer={viewer} />
+      <button onClick={() => loadInbox(true)}>Prefetch</button>
+      <button onClick={() => setOpen(true)}>Open inbox</button>
+      <button onClick={() => seedViewer({ ...viewer, id: "user-2", name: "Taylor" })}>Switch account</button>
+      {open && <FriendList onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
+test("opening while prefetch is pending shares the request and a quick reopen reuses the result", async () => {
+  let resolve!: (response: ReturnType<typeof inboxResponse>) => void;
+  mockFetch.mockReturnValueOnce(new Promise((done) => { resolve = done; }));
+  render(<ViewerDataProvider><InboxHarness /></ViewerDataProvider>);
+  fireEvent.click(screen.getByRole("button", { name: "Prefetch" }));
+  fireEvent.click(screen.getByRole("button", { name: "Open inbox" }));
+
+  expect(screen.getByRole("heading", { name: "Alex Smith's circle" })).toBeInTheDocument();
+  expect(screen.getByRole("status")).toHaveTextContent("Loading your circle");
+  expect(screen.queryByRole("button", { name: "0 Friends" })).not.toBeInTheDocument();
+  expect(mockFetch).toHaveBeenCalledTimes(1);
+
+  await act(async () => resolve(inboxResponse()));
+  fireEvent.click(screen.getByRole("button", { name: "Close" }));
+  fireEvent.click(screen.getByRole("button", { name: "Open inbox" }));
+  expect(screen.getByRole("button", { name: "2 Friends" })).toBeInTheDocument();
+  expect(mockFetch).toHaveBeenCalledTimes(1);
+});
+
+test("reopening after 30 seconds keeps cached counts while refreshing", async () => {
+  const clock = jest.spyOn(Date, "now");
+  const start = Date.now();
+  clock.mockReturnValue(start);
+  try {
+    render(<ViewerDataProvider><InboxHarness /></ViewerDataProvider>);
+    fireEvent.click(screen.getByRole("button", { name: "Open inbox" }));
+    await screen.findByRole("button", { name: "2 Friends" });
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+
+    let resolve!: (response: ReturnType<typeof inboxResponse>) => void;
+    mockFetch.mockReturnValueOnce(new Promise((done) => { resolve = done; }));
+    clock.mockReturnValue(start + 30_001);
+    fireEvent.click(screen.getByRole("button", { name: "Open inbox" }));
+    expect(screen.getByRole("button", { name: "2 Friends" })).toBeInTheDocument();
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+
+    await act(async () => resolve(inboxResponse([jamie])));
+    expect(screen.getByRole("button", { name: "1 Friends" })).toBeInTheDocument();
+  } finally {
+    clock.mockRestore();
+  }
+});
+
+test("an account change discards a previous account's pending response", async () => {
+  let resolve!: (response: ReturnType<typeof inboxResponse>) => void;
+  mockFetch.mockReturnValueOnce(new Promise((done) => { resolve = done; }));
+  mockFetch.mockResolvedValueOnce(inboxResponse([], [], "user-2"));
+  render(<ViewerDataProvider><InboxHarness /></ViewerDataProvider>);
+  fireEvent.click(screen.getByRole("button", { name: "Prefetch" }));
+  fireEvent.click(screen.getByRole("button", { name: "Switch account" }));
+  fireEvent.click(screen.getByRole("button", { name: "Open inbox" }));
+  expect(await screen.findByRole("button", { name: "0 Friends" })).toBeInTheDocument();
+  await act(async () => resolve(inboxResponse()));
+  expect(screen.getByRole("heading", { name: "Taylor's circle" })).toBeInTheDocument();
+  expect(screen.queryByText("Jamie Lee")).not.toBeInTheDocument();
+});
+
+test("a failed initial Inbox load has a retry", async () => {
+  mockFetch.mockResolvedValueOnce({ ok: false });
+  renderInbox();
+  expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't load your circle.");
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  expect(await screen.findByRole("button", { name: "2 Friends" })).toBeInTheDocument();
+  expect(mockFetch).toHaveBeenCalledTimes(2);
+});
+
 test("the Requests tab shows incoming requests with Accept and Decline", async () => {
   await openInbox();
 
@@ -71,8 +161,7 @@ test("Accept sends the request id and reloads both lists", async () => {
   await openInbox();
   fireEvent.click(screen.getByRole("button", { name: "1 Requests" }));
 
-  jest.mocked(getFriends).mockResolvedValue([jamie, sam, { id: "r1", full_name: "Riley Chen", avatar_url: null, contacts: null }]);
-  jest.mocked(getIncomingRequests).mockResolvedValue([]);
+  mockFetch.mockResolvedValue(inboxResponse([jamie, sam, { id: "r1", full_name: "Riley Chen", avatar_url: null, contacts: null }], []));
   fireEvent.click(screen.getByRole("button", { name: "Accept" }));
 
   expect(acceptFriendRequest).toHaveBeenCalledWith("r1");
@@ -85,7 +174,7 @@ test("Decline removes the request and reloads both lists", async () => {
   await openInbox();
   fireEvent.click(screen.getByRole("button", { name: "1 Requests" }));
 
-  jest.mocked(getIncomingRequests).mockResolvedValue([]);
+  mockFetch.mockResolvedValue(inboxResponse([jamie, sam], []));
   fireEvent.click(screen.getByRole("button", { name: "Decline" }));
 
   expect(removeFriend).toHaveBeenCalledWith("r1");
@@ -98,12 +187,12 @@ test("a failed Accept shows the error and keeps the request", async () => {
   const alert = jest.spyOn(window, "alert").mockImplementation(() => {});
   await openInbox();
   fireEvent.click(screen.getByRole("button", { name: "1 Requests" }));
-  jest.mocked(getFriends).mockClear();
+  mockFetch.mockClear();
 
   fireEvent.click(screen.getByRole("button", { name: "Accept" }));
 
   await waitFor(() => expect(alert).toHaveBeenCalledWith("Please log in first."));
-  expect(getFriends).not.toHaveBeenCalled();
+  expect(mockFetch).not.toHaveBeenCalled();
   expect(screen.getByRole("heading", { name: "Riley Chen" })).toBeInTheDocument();
   alert.mockRestore();
 });
@@ -170,7 +259,7 @@ test("clicking the backdrop or Close closes the inbox, clicking inside does not"
 
 test("stops the page behind from scrolling until the inbox closes", async () => {
   document.body.style.overflow = "auto";
-  const { unmount } = render(<FriendList onClose={jest.fn()} />);
+  const { unmount } = renderInbox();
   expect(document.body.style.overflow).toBe("hidden");
   await screen.findByRole("heading", { name: "Alex Smith's circle" });
 

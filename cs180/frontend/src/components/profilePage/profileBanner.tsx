@@ -3,15 +3,16 @@
 // (same cover image, left-side dark gradient, and Circular-visual fallback photo).
 import { Pencil } from "lucide-react";
 import EditOverlay from "./editOverlay";
+import ProfileAvatar from "@/components/viewerData/profileAvatar";
 
 type ProfileBannerProps = {
-  banner: string | null;    // null = the default discovery cover
-  avatarUrl: string | null; // null = placeholder art
+  banner: string | null | undefined;
+  avatarUrl: string | null | undefined;
   name: string;
   editing: boolean;
   onBannerChange: (file: File) => void;
   onAvatarChange: (file: File) => void;
-  onEditClick: () => void;
+  onEditClick?: () => void;
 };
 
 const DEFAULT_BANNER = "/discovery/cover.png";
@@ -20,8 +21,10 @@ const DEFAULT_AVATAR = "/Circular-visual-03.svg";
 export default function ProfileBanner({ banner, avatarUrl, name, editing, onBannerChange, onAvatarChange, onEditClick }: ProfileBannerProps) {
   return (
     <section className="relative h-56 w-full overflow-hidden rounded-3xl bg-calendar-surface sm:h-72">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={banner ?? DEFAULT_BANNER} alt="" className="absolute inset-0 size-full object-cover" />
+      {banner !== undefined && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={banner ?? DEFAULT_BANNER} alt="" className="absolute inset-0 size-full object-cover" />
+      )}
       {/* Same left-side fade the discovery banner uses, plus a light blur */}
       <div
         aria-hidden="true"
@@ -41,12 +44,11 @@ export default function ProfileBanner({ banner, avatarUrl, name, editing, onBann
 
       {/* z-20 so the photo's pen sits above the banner's pen */}
       <div className="absolute left-6 top-1/2 z-20 size-36 -translate-y-1/2 sm:left-10 sm:size-44">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={avatarUrl ?? DEFAULT_AVATAR} alt={name} className="size-full rounded-full object-cover" />
+        <ProfileAvatar url={avatarUrl} fallback={DEFAULT_AVATAR} alt={name} className="size-full" />
         {editing && <EditOverlay label="Change profile photo" onFileSelect={onAvatarChange} rounded="rounded-full" />}
       </div>
 
-      {!editing && (
+      {!editing && onEditClick && (
         <button
           type="button"
           onClick={onEditClick}

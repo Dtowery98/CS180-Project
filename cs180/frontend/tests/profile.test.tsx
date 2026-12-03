@@ -1,11 +1,10 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import ProfilePage from "@/app/profile/page";
-import { getMyProfile } from "@/app/matches/actions";
+import { ViewerDataProvider, ViewerSeed } from "@/components/viewerData/viewerData";
 import { getMySections } from "@/app/onboarding/step2/actions";
 import { getClubOptions, getMyClubIds, saveMyClubs } from "@/app/onboarding/step3/actions";
 import { getMyContacts } from "@/app/contacts/actions";
 
-jest.mock("../src/app/matches/actions", () => ({ getMyProfile: jest.fn() }));
 jest.mock("../src/app/onboarding/step2/actions", () => ({
   getMySections: jest.fn(),
   addSection: jest.fn(),
@@ -23,7 +22,6 @@ jest.mock("../src/components/profilePage/profileScheduler", () => ({ __esModule:
 jest.mock("../src/components/connections/addConnection", () => ({ __esModule: true, default: () => null }));
 
 beforeEach(() => {
-  jest.mocked(getMyProfile).mockResolvedValue({ id: "user-1", email: "student1@ucr.edu", full_name: "Alex Smith", avatar_url: null });
   jest.mocked(getClubOptions).mockResolvedValue([
     { id: 1, name: "Chess Club" },
     { id: 2, name: "Hiking Club" },
@@ -35,8 +33,14 @@ beforeEach(() => {
 });
 
 async function openProfile() {
-  render(<ProfilePage />);
+  render(
+    <ViewerDataProvider>
+      <ViewerSeed viewer={{ id: "user-1", name: "Alex Smith", avatarUrl: null, bannerUrl: null }} />
+      <ProfilePage />
+    </ViewerDataProvider>,
+  );
   await screen.findByRole("heading", { name: "Alex Smith" });
+  await screen.findByText("Chess Club");
 }
 
 test("loads your name and the clubs you picked in onboarding", async () => {
