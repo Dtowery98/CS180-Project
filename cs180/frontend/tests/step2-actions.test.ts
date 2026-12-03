@@ -3,7 +3,7 @@ import {
     getMySections,
     removeSection,
     searchSections,
-} from "@/app/onboarding/step2/actions";
+} from "../src/app/onboarding/step2/actions";
 
 const mockGetCurrentUser = jest.fn();
 const mockDb = {
@@ -13,7 +13,7 @@ const mockDb = {
     removeSections: jest.fn(),
 };
 
-jest.mock("@/services/providers", () => ({
+jest.mock("../src/services/providers", () => ({
     createAuthProvider: () => ({ getCurrentUser: mockGetCurrentUser }),
     createDatabase: () => mockDb,
 }));

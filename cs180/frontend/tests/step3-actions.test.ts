@@ -7,7 +7,7 @@ const mockDb = {
     setMyClubs: jest.fn(),
 };
 
-jest.mock("@/services/providers", () => ({
+jest.mock("../src/services/providers", () => ({
     createAuthProvider: () => ({ getCurrentUser: mockGetCurrentUser }),
     createDatabase: () => mockDb,
 }));

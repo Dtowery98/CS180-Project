@@ -4,7 +4,7 @@ const mockGetCurrentUser = jest.fn();
 const mockGetProfile = jest.fn();
 const mockGetMySections = jest.fn();
 
-jest.mock("@/services/providers", () => ({
+jest.mock("../src/services/providers", () => ({
     createAuthProvider: () => ({ getCurrentUser: mockGetCurrentUser }),
     createDatabase: () => ({
         getProfile: mockGetProfile,
