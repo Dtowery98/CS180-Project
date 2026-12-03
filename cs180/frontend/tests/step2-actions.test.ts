@@ -4,6 +4,7 @@ import {
     removeSection,
     searchSections,
 } from "../src/app/onboarding/step2/actions";
+import type { SectionResult } from "@/services/types";
 
 const mockGetCurrentUser = jest.fn();
 const mockDb = {
@@ -18,7 +19,7 @@ jest.mock("../src/services/providers", () => ({
     createDatabase: () => mockDb,
 }));
 
-function section(crn: string, classType = "Lecture", link: string | null = null) {
+function section(crn: string, classType = "Lecture", link: string | null = null): SectionResult {
     return {
         term_code: "202640",
         crn,
@@ -104,5 +105,49 @@ describe("onboarding step 2 actions", () => {
         mockGetCurrentUser.mockResolvedValue(null);
         await expect(getMySections()).resolves.toEqual([]);
         expect(mockDb.getMySections).not.toHaveBeenCalled();
+    });
+
+    test("removes a lecture, its discussion and its lab in one user-scoped operation", async () => {
+        mockDb.getMySections.mockResolvedValue([
+            section("10001", "Lecture", "L1"),
+            section("10002", "Discussion", "D1"),
+            section("10003", "Lab", "B1"),
+            section("10004", "Lecture", "L2"),
+            section("10005", "Discussion", "D2"),
+            { ...section("10002", "Discussion", "D1"), term_code: "202650" },
+        ]);
+
+        await expect(removeSection("202640", "10001")).resolves.toEqual({
+            removedCrns: ["10001", "10002", "10003"],
+        });
+        expect(mockDb.removeSections).toHaveBeenCalledTimes(1);
+        expect(mockDb.removeSections).toHaveBeenCalledWith("user-1", "202640", ["10001", "10002", "10003"]);
+    });
+
+    test("keeps a child linked to another saved lecture", async () => {
+        mockDb.getMySections.mockResolvedValue([
+            section("10001", "Lecture", "L1"),
+            section("10002", "Discussion", "D1"),
+            section("10004", "Lecture", "L1"),
+        ]);
+        await expect(removeSection("202640", "10001")).resolves.toEqual({ removedCrns: ["10001"] });
+    });
+
+    test("removes a child with a missing link when the course has one saved lecture", async () => {
+        mockDb.getMySections.mockResolvedValue([
+            section("10001", "Lecture", null),
+            section("10002", "Discussion", null),
+        ]);
+        await expect(removeSection("202640", "10001")).resolves.toEqual({
+            removedCrns: ["10001", "10002"],
+        });
+    });
+
+    test("removes a discussion on its own when that discussion is selected", async () => {
+        mockDb.getMySections.mockResolvedValue([
+            section("10001", "Lecture", "L1"),
+            section("10002", "Discussion", "D1"),
+        ]);
+        await expect(removeSection("202640", "10002")).resolves.toEqual({ removedCrns: ["10002"] });
     });
 });
