@@ -5,7 +5,7 @@
 // team's AddConnection screen, which loads and saves contacts itself.
 import { useState } from "react";
 import { Pencil } from "lucide-react";
-import AddConnection from "@/components/connections/addConnection";
+import AddConnection from "@/components/connections/connectionsModal";
 import ConnectionGrid from "@/components/connections/view/ConnectionGrid";
 import { contactsToCards } from "@/utils/contactCards";
 import type { Contacts } from "@/services/types";

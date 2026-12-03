@@ -31,6 +31,7 @@ describe("Fake Database", () => {
             email: "student4@ucr.edu",
             full_name: "Sam Student",
             avatar_url: null
+            
         });
 
         const profile = await db.getProfile("user-4");
@@ -41,6 +42,7 @@ describe("Fake Database", () => {
     test("prevents duplicate profile IDs", async () => {
         await expect(
             db.createProfile({
+                avatar_url: null,
                 id: "user-1",
                 email: "another@ucr.edu",
                 full_name: "Another Student",
