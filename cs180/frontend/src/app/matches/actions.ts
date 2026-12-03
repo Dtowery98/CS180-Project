@@ -109,6 +109,24 @@ export async function getStudentSchedule(studentId: string): Promise<SectionResu
     }
 }
 
+// any student's club names, alphabetical (for the Clubs pop-up on discovery)
+export async function getStudentClubs(studentId: string): Promise<string[]> {
+    const user = await createAuthProvider().getCurrentUser();
+    if (!user) return [];
+    try {
+        const db = createDatabase();
+        const [ids, clubs] = await Promise.all([db.getMyClubIds(studentId), db.getClubOptions()]);
+        const picked = new Set(ids);
+        return clubs
+            .filter((club) => picked.has(club.id))
+            .map((club) => club.name)
+            .sort((a, b) => a.localeCompare(b));
+    } catch (error) {
+        console.error("getStudentClubs error:", error);
+        return [];
+    }
+}
+
 // the logged-in student's own profile (for the header chip)
 export async function getMyProfile(): Promise<Profile | null> {
     const user = await createAuthProvider().getCurrentUser();

@@ -1,0 +1,79 @@
+"use client";
+// The app's top bar, shared by every signed-in page:
+//   Logo | SearchBar | inbox button + your photo/name chip + Log out
+// Pages can swap the middle (`center`) or right side (`actions`), e.g. the profile page in edit mode.
+// The inbox button opens the FriendList modal, which this component owns.
+import { useState, type ReactNode } from "react";
+import Link from "next/link";
+import { Inbox } from "lucide-react";
+import Logo from "@/components/logo";
+import SearchBar from "@/components/ui/searchBar";
+import LogoutButton from "@/components/logoutButton";
+import FriendList from "@/components/friendList/friendList";
+
+type NavBarProps = {
+  name: string;
+  avatarUrl: string | null;
+  onSearch?: (query: string) => void;
+  onQueryChange?: (query: string) => void;
+  center?: ReactNode; // replaces the search bar
+  actions?: ReactNode; // replaces inbox + profile chip + Log out
+};
+
+export default function NavBar({ name, avatarUrl, onSearch, onQueryChange, center, actions }: NavBarProps) {
+  const [inboxOpen, setInboxOpen] = useState(false);
+
+  return (
+    <>
+      <header className="grid shrink-0 grid-cols-[1fr_auto] items-center gap-x-4 gap-y-3 md:grid-cols-[minmax(max-content,1fr)_minmax(0,520px)_minmax(max-content,1fr)]">
+        <Link href="/discovery" aria-label="Go to discovery" className="justify-self-start">
+          {/* --frame-unit is set by the discovery page; the fallbacks keep the size right elsewhere */}
+          <Logo
+            className="w-20 sm:w-[112px] lg:w-[clamp(80px,calc(140*var(--frame-unit,0.8px)),112px)]"
+            captionClassName="text-[11px] font-normal text-label"
+          />
+        </Link>
+
+        {/* MIDDLE */}
+        {center ? (
+          <div className="col-span-2 row-start-2 md:col-span-1 md:col-start-2 md:row-start-1">{center}</div>
+        ) : (
+          <SearchBar
+            onSearch={onSearch}
+            onQueryChange={onQueryChange}
+            className="col-span-2 row-start-2 mx-auto max-w-md md:col-span-1 md:col-start-2 md:row-start-1 lg:max-w-[min(520px,calc(520*var(--frame-unit,1px)))]"
+          />
+        )}
+
+        {/* RIGHT */}
+        <div className="col-start-2 row-start-1 flex items-center gap-3 justify-self-end md:col-start-3">
+          {actions || (
+            <>
+              {/* Your circle: friends, friend requests and their contacts */}
+              <button
+                type="button"
+                onClick={() => setInboxOpen(true)}
+                aria-label="Inbox: friends and requests"
+                title="Inbox: friends and requests"
+                className="grid size-11 cursor-pointer place-items-center rounded-full border border-white/10 bg-white/5 text-[#fafafa]"
+              >
+                <Inbox className="size-5" aria-hidden="true" />
+              </button>
+              <Link
+                href="/profile"
+                className="inline-flex items-center gap-2.5 rounded-full border border-white/10 bg-white/5 py-1.5 pl-1.5 pr-3.5 shadow-[0_8px_24px_-8px_rgba(0,0,0,0.40)]"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={avatarUrl ?? "/Circular-visual-01.svg"} alt="" className="size-9 shrink-0 rounded-full object-cover sm:size-11" />
+                <span className="whitespace-nowrap text-sm font-medium leading-none text-foreground sm:text-base">{name}</span>
+              </Link>
+              <LogoutButton />
+            </>
+          )}
+        </div>
+      </header>
+
+      {inboxOpen && <FriendList onClose={() => setInboxOpen(false)} />}
+    </>
+  );
+}
