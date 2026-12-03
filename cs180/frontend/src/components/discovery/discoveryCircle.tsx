@@ -157,11 +157,12 @@ type DiscoveryCircleProps = CircleProps & {
     feedVersion?: number;
     loading?: boolean;
     onRevealMore?: () => void;
+    onPrefetchMore?: () => void;
     onFriendsLoadRetry?: () => void;
 };
 
 export default function DiscoveryCircle({
-    people, selectedId, onSelect, onHover, view = "forYou", onViewChange, feedVersion = 0, loading = false, onRevealMore, onFriendsLoadRetry,
+    people, selectedId, onSelect, onHover, view = "forYou", onViewChange, feedVersion = 0, loading = false, onRevealMore, onPrefetchMore, onFriendsLoadRetry,
 }: DiscoveryCircleProps) {
     const reducedMotion = Boolean(useReducedMotion());
     const peopleById = new Map(people.map((person) => [person.id, person]));
@@ -199,6 +200,25 @@ export default function DiscoveryCircle({
             observer.disconnect();
         };
     }, [feed, groupCount, onRevealMore]);
+
+    useEffect(() => {
+        const scroller = scrollRef.current;
+        const marker = revealRef.current;
+        if (!scroller || !marker || !onPrefetchMore || typeof IntersectionObserver === "undefined") return;
+
+        let watching = true;
+        const observer = new IntersectionObserver((entries) => {
+            if (!watching || !entries.some((entry) => entry.isIntersecting)) return;
+            watching = false;
+            observer.disconnect();
+            onPrefetchMore();
+        }, { root: scroller, rootMargin: "0px 0px 600px 0px" });
+        observer.observe(marker);
+        return () => {
+            watching = false;
+            observer.disconnect();
+        };
+    }, [feed, groupCount, onPrefetchMore]);
 
     useEffect(() => {
         const scroller = scrollRef.current;

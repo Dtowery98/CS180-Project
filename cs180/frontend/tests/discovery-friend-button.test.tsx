@@ -25,10 +25,11 @@ jest.mock("../src/components/discovery/clubsModal", () => () => null);
 jest.mock("../src/components/ui/calendar", () => () => null);
 jest.mock("../src/components/discovery/discoveryCircle", () => ({
     __esModule: true,
-    default: ({ onSelect, onViewChange, onRevealMore, people }: {
+    default: ({ onSelect, onViewChange, onRevealMore, onPrefetchMore, people }: {
         onSelect: (id: string) => void;
         onViewChange: (view: CircleView) => void;
         onRevealMore?: () => void;
+        onPrefetchMore?: () => void;
         people: { name: string; sharedFreeHours: number }[];
     }) => (
         <>
@@ -37,6 +38,7 @@ jest.mock("../src/components/discovery/discoveryCircle", () => ({
             <button type="button" onClick={() => onViewChange("forYou")}>For You tab</button>
             <button type="button" onClick={() => onViewChange("friends")}>Friends tab</button>
             {onRevealMore && <button type="button" onClick={onRevealMore}>Reveal more</button>}
+            {onPrefetchMore && <button type="button" onClick={onPrefetchMore}>Prefetch more</button>}
             <output aria-label="Visible matches">{people.map((person) => `${person.name}: ${person.sharedFreeHours}`).join(", ")}</output>
         </>
     ),
@@ -68,22 +70,70 @@ beforeEach(() => {
 
 afterEach(() => { global.fetch = originalFetch; });
 
-test("renders the normal Discovery layout before data and retries a failed next page", async () => {
+test("keeps prefetch errors quiet and offers retry if revealing the page also fails", async () => {
     let deliver!: (page: { cards: DiscoveryCard[]; nextCursor: string; count: null }) => void;
     const pending = new Promise<{ cards: DiscoveryCard[]; nextCursor: string; count: null }>((resolve) => { deliver = resolve; });
-    jest.mocked(readDiscoveryFeed).mockRejectedValueOnce(new Error("request failed"))
-        .mockResolvedValueOnce({ cards: [initialMatches[0], initialMatches[1]], nextCursor: null, count: null });
+    let attempts = 0;
+    mockFetch.mockImplementation(async (url: string) => {
+        if (!url.startsWith("/api/discovery/feed?")) return emptySchedule;
+        if (++attempts <= 2) return { ok: false };
+        return { ok: true, json: async () => ({
+            viewerId: "viewer", page: { cards: [initialMatches[0], initialMatches[1]], nextCursor: null, count: null },
+        }) };
+    });
     await act(async () => { render(<DiscoveryClient initialFeed={pending} />); });
     expect(screen.getByRole("searchbox")).toBeVisible();
     expect(screen.getByRole("button", { name: "For You tab" })).toBeVisible();
     expect(screen.queryByText(/Loading discovery|Loading matches…|No matches yet/)).not.toBeInTheDocument();
 
     await act(async () => deliver({ cards: [initialMatches[0]], nextCursor: "next", count: null }));
+    fireEvent.click(await screen.findByRole("button", { name: "Prefetch more" }));
+    await waitFor(() => expect(attempts).toBe(1));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     fireEvent.click(await screen.findByRole("button", { name: "Reveal more" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Couldn’t load more profiles.");
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     await waitFor(() => expect(screen.getByLabelText("Visible matches")).toHaveTextContent(/^student-1: 0, student-2: 0$/));
-    expect(readDiscoveryFeed).toHaveBeenLastCalledWith({ view: "forYou", filter: null }, "next");
+    expect(attempts).toBe(3);
+});
+
+test("prefetches the next page once and appends it only when revealed", async () => {
+    let finish!: (response: unknown) => void;
+    mockFetch.mockImplementation((url: string) => url.startsWith("/api/discovery/feed?")
+        ? new Promise((resolve) => { finish = resolve; }) : Promise.resolve(emptySchedule));
+    const initialFeed = Promise.resolve({ cards: [initialMatches[0]], nextCursor: "next", count: null });
+    await act(async () => { render(<DiscoveryClient initialFeed={initialFeed} />); });
+    fireEvent.click(screen.getByRole("button", { name: "Prefetch more" }));
+    fireEvent.click(screen.getByRole("button", { name: "Prefetch more" }));
+    await act(async () => finish({ ok: true, json: async () => ({
+        viewerId: "viewer", page: { cards: [initialMatches[1]], nextCursor: null, count: null },
+    }) }));
+    expect(screen.getByLabelText("Visible matches")).toHaveTextContent(/^student-1: 0$/);
+    fireEvent.click(screen.getByRole("button", { name: "Reveal more" }));
+    await waitFor(() => expect(screen.getByLabelText("Visible matches")).toHaveTextContent("student-1: 0, student-2: 0"));
+    expect(mockFetch.mock.calls.filter(([url]) => url.startsWith("/api/discovery/feed?"))).toHaveLength(1);
+});
+
+test("aborts and discards prefetch when the viewer changes tabs", async () => {
+    let finish!: (response: unknown) => void;
+    let signal: AbortSignal | undefined;
+    mockFetch.mockImplementation((url: string, options: RequestInit) => {
+        if (!url.startsWith("/api/discovery/feed?")) return Promise.resolve(emptySchedule);
+        signal = options.signal ?? undefined;
+        return new Promise((resolve) => { finish = resolve; });
+    });
+    jest.mocked(readDiscoveryFeed).mockResolvedValueOnce({
+        cards: [initialMatches[2]], nextCursor: null, count: null,
+    });
+    const initialFeed = Promise.resolve({ cards: [initialMatches[0]], nextCursor: "next", count: null });
+    await act(async () => { render(<DiscoveryClient initialFeed={initialFeed} />); });
+    fireEvent.click(screen.getByRole("button", { name: "Prefetch more" }));
+    fireEvent.click(screen.getByRole("button", { name: "Friends tab" }));
+    expect(signal?.aborted).toBe(true);
+    await act(async () => finish({ ok: true, json: async () => ({
+        viewerId: "viewer", page: { cards: [initialMatches[1]], nextCursor: null, count: null },
+    }) }));
+    expect(screen.getByLabelText("Visible matches")).toHaveTextContent(/^student-3: 0$/);
 });
 
 test("searches Discover students by partial name after @ and clears the selected filter", async () => {
@@ -172,7 +222,7 @@ test("Accept shows Friends immediately and a late reply stays tied to that stude
     expect(screen.getByRole("button", { name: "Add" })).toBeEnabled();
 });
 
-test("keeps the old panel during handoff and ignores B when it resolves after C", async () => {
+test("shows the selected student during calendar loading and ignores B when it resolves after C", async () => {
     let finishB!: (value: typeof emptySchedule) => void;
     mockFetch.mockImplementation((url: string) => url.endsWith("student-2")
         ? new Promise((resolve) => { finishB = resolve; })
@@ -182,10 +232,11 @@ test("keeps the old panel during handoff and ignores B when it resolves after C"
 
     fireEvent.click(screen.getByRole("button", { name: "Select other student" }));
     await waitFor(() => expect(finishB).toBeDefined());
-    expect(first).toBeVisible();
-    expect(first.closest("[aria-busy]")).toHaveAttribute("aria-busy", "true");
-    expect(screen.getByRole("button", { name: "Add" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Clubs" })).toBeDisabled();
+    expect(first).toHaveTextContent("student-2");
+    expect(screen.getByText("student-2")).toBeVisible();
+    expect(screen.getByRole("region", { name: "Schedule" })).toHaveAttribute("aria-busy", "true");
+    expect(screen.getByRole("button", { name: "Add" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Clubs" })).toBeEnabled();
     expect(screen.queryByText(/Updating/)).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Select third student" }));

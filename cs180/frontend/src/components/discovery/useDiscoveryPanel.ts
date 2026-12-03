@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import type { DiscoveryCard } from "@/app/discovery/feedTypes";
 import type { SectionResult } from "@/services/types";
 import { sectionsToEvents } from "@/utils/schedule";
 
@@ -9,7 +8,6 @@ const SCHEDULE_TIMEOUT = 9_000;
 const SCHEDULE_TTL = 60_000;
 const CACHE_LIMIT = 20;
 const HOVER_DELAY = 150;
-const IMAGE_BUDGET = 650;
 
 export const DISCOVERY_BANNER = "/discovery/cover.png";
 export const DISCOVERY_AVATAR = "/Circular-visual-03.svg";
@@ -28,9 +26,14 @@ function createScheduleCache(viewerId: string | undefined) {
         clearTimeout(hoverTimer);
     }
 
-    function load(studentId: string, prefetch = false): Promise<Schedule> {
+    function get(studentId: string) {
         const saved = cached.get(studentId);
-        if (saved && saved.expires > Date.now()) return Promise.resolve(saved.events);
+        return saved && saved.expires > Date.now() ? saved.events : undefined;
+    }
+
+    function load(studentId: string, prefetch = false): Promise<Schedule> {
+        const saved = get(studentId);
+        if (saved) return Promise.resolve(saved);
         cached.delete(studentId);
 
         const existing = pending.get(studentId);
@@ -68,6 +71,7 @@ function createScheduleCache(viewerId: string | undefined) {
     }
 
     return {
+        get,
         load,
         cancelHover,
         hover(studentId: string) {
@@ -88,88 +92,39 @@ function createScheduleCache(viewerId: string | undefined) {
     };
 }
 
-function prepareImage(url: string | null, fallback: string) {
-    let readyUrl = fallback;
-    if (!url || url === fallback) return { url: () => readyUrl, ready: Promise.resolve() };
-
-    const image = new Image();
-    image.src = url;
-    const ready = Promise.resolve().then(() => image.decode()).then(() => { readyUrl = url; }, () => undefined);
-    return { url: () => readyUrl, ready };
-}
-
-type Snapshot = {
-    cache: ReturnType<typeof createScheduleCache>;
-    update: symbol;
-    person: DiscoveryCard;
-    events: Schedule;
-    avatarUrl: string;
-    bannerUrl: string;
-};
-
-export function useDiscoveryPanel(viewerId: string | undefined, selected: DiscoveryCard | null, loading: boolean) {
+export function useDiscoveryPanel(viewerId: string | undefined, selectedId: string | null) {
     const cache = useMemo(() => createScheduleCache(viewerId), [viewerId]);
-    const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
-    const [failure, setFailure] = useState<{ cache: typeof cache; studentId: string; attempt: number } | null>(null);
-    const [attempt, setAttempt] = useState(0);
-    const displayed = snapshot?.cache === cache && (loading || selected) ? snapshot : null;
-    const selectedId = selected?.id;
-    const displayedId = displayed?.person.id;
-    const failed = Boolean(selectedId && failure?.cache === cache && failure.studentId === selectedId && failure.attempt === attempt);
+    const [, scheduleLoaded] = useState(0);
+    const [failure, setFailure] = useState<{ cache: typeof cache; studentId: string } | null>(null);
+    const events = selectedId ? cache.get(selectedId) : undefined;
+    const failed = Boolean(!events && selectedId && failure?.cache === cache && failure.studentId === selectedId);
 
-    // Clear stale errors when selection changes, including when returning to the displayed person.
     const [previousId, setPreviousId] = useState(selectedId);
     if (previousId !== selectedId) {
         setPreviousId(selectedId);
         setFailure(null);
     }
-    if (!loading && !selected && snapshot) setSnapshot(null);
-
     useEffect(() => () => cache.clear(), [cache]);
 
     useEffect(() => {
         cache.cancelHover();
-        if (!viewerId || !selected || selected.id === displayedId || failed) return;
+        if (!viewerId || !selectedId || events || failed) return;
 
         let active = true;
-        const update = Symbol();
-        const avatar = prepareImage(selected.avatar_url, DISCOVERY_AVATAR);
-        const banner = prepareImage(selected.banner_url, DISCOVERY_BANNER);
-        let timer: ReturnType<typeof setTimeout>;
-        const budget = new Promise<void>((resolve) => { timer = setTimeout(resolve, IMAGE_BUDGET); });
-        const ready = Promise.race([Promise.all([avatar.ready, banner.ready]), budget]);
-        const events = cache.load(selected.id);
-
-        void Promise.all([events, ready]).then(([schedule]) => {
-            if (!active) return;
-            const avatarUrl = avatar.url();
-            const bannerUrl = banner.url();
-            setSnapshot({ cache, update, person: selected, events: schedule, avatarUrl, bannerUrl });
-
-            function showLateImage(field: "avatarUrl" | "bannerUrl", image: ReturnType<typeof prepareImage>, initial: string) {
-                void image.ready.then(() => {
-                    const url = image.url();
-                    if (url === initial) return;
-                    setSnapshot((current) => current?.update === update ? { ...current, [field]: url } : current);
-                });
-            }
-            showLateImage("avatarUrl", avatar, avatarUrl);
-            showLateImage("bannerUrl", banner, bannerUrl);
+        void cache.load(selectedId).then(() => {
+            if (active) scheduleLoaded((revision) => revision + 1);
         }, () => {
-            if (active) setFailure({ cache, studentId: selected.id, attempt });
-        }).finally(() => clearTimeout(timer));
+            if (active) setFailure({ cache, studentId: selectedId });
+        });
 
-        return () => {
-            active = false;
-            clearTimeout(timer);
-        };
-    }, [viewerId, cache, selected, displayedId, failed, attempt]);
+        return () => { active = false; };
+    }, [viewerId, cache, selectedId, events, failed]);
 
     return {
-        displayed,
-        pending: Boolean(selectedId && selectedId !== displayedId && !failed),
+        events,
+        pending: Boolean(viewerId && selectedId && !events && !failed),
         failed,
-        retry: () => setAttempt((value) => value + 1),
+        retry: () => setFailure(null),
         hover: cache.hover,
         cancelHover: cache.cancelHover,
     };
