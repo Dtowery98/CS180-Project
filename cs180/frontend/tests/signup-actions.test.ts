@@ -3,8 +3,8 @@ import { signupService } from "@/services/auth/authService";
 import { createAuthProvider, createDatabase } from "@/services/providers";
 import { revalidatePath } from "next/cache";
 
-jest.mock("@/services/auth/authService", () => ({ signupService: jest.fn() }));
-jest.mock("@/services/providers", () => ({
+jest.mock("../src/services/auth/authService", () => ({ signupService: jest.fn() }));
+jest.mock("../src/services/providers", () => ({
     createAuthProvider: jest.fn(),
     createDatabase: jest.fn(),
 }));

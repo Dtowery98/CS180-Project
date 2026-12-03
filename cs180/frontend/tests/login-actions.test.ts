@@ -4,8 +4,8 @@ import { createAuthProvider } from "@/services/providers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
-jest.mock("@/services/auth/authService", () => ({ loginService: jest.fn() }));
-jest.mock("@/services/providers", () => ({ createAuthProvider: jest.fn() }));
+jest.mock("../src/services/auth/authService", () => ({ loginService: jest.fn() }));
+jest.mock("../src/services/providers", () => ({ createAuthProvider: jest.fn() }));
 jest.mock("next/cache", () => ({ revalidatePath: jest.fn() }));
 jest.mock("next/navigation", () => ({ redirect: jest.fn() }));
 

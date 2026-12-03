@@ -13,7 +13,7 @@
 // Editing: `draft` is a copy of the profile you edit. Cancel throws it away;
 // Save changes saves it and makes it the real one.
 import { useEffect, useMemo, useState } from "react";
-import ProfileNav from "@/components/profilePage/profileNav";
+import NavBar from "@/components/navBar/navBar";
 import ProfileBanner from "@/components/profilePage/profileBanner";
 import ProfileInfo from "@/components/profilePage/profileInfo";
 import ProfileContacts from "@/components/profilePage/profileConnections";
@@ -25,6 +25,9 @@ import { getClubOptions, getMyClubIds, saveMyClubs } from "@/app/onboarding/step
 import { getMyContacts } from "@/app/contacts/actions";
 import type { ClubOption, Contacts, SectionResult } from "@/services/types";
 import { AVATAR_SIZE, BANNER_HEIGHT, BANNER_WIDTH } from "@/utils/avatar";
+
+// Cancel / Save changes buttons shown in the nav bar while editing
+const pill = "rounded-full border border-control-border px-5 py-2 text-sm font-medium shadow-[0_3px_12px_#0005] disabled:opacity-60";
 
 // The parts of the profile that go through Edit -> Save/Cancel
 type EditableProfile = {
@@ -183,13 +186,29 @@ export default function ProfilePage() {
   // ---- layout ----
   return (
     <main className="min-h-dvh w-full bg-background px-4 py-3 sm:px-8 lg:px-[3.25vw]">
-      <ProfileNav
+      <NavBar
         name={saved.name}
         avatarUrl={saved.avatarUrl}
-        editing={editing}
-        saving={saving}
-        onCancel={cancelEditing}
-        onSave={handleSave}
+        center={
+          editing && (
+            <div className="text-center">
+              <h1 className="text-2xl font-semibold text-[#fafafa] sm:text-3xl">Edit your profile</h1>
+              <p className="text-xs text-label">Make changes to your R&apos;Space profile</p>
+            </div>
+          )
+        }
+        actions={
+          editing && (
+            <>
+              <button type="button" onClick={cancelEditing} className={`${pill} bg-control-dark text-[#fafafa]`}>
+                Cancel
+              </button>
+              <button type="button" onClick={handleSave} disabled={saving} className={`${pill} bg-control-light text-control-ink`}>
+                {saving ? "Saving..." : "Save changes"}
+              </button>
+            </>
+          )
+        }
       />
 
       <div className="mx-auto mt-6 w-full max-w-[1800px] space-y-8 pb-10">

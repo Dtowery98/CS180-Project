@@ -129,8 +129,7 @@ export type Friend = {
     full_name: string;
     avatar_url: string | null;
     contacts: Contacts | null;
-    banner_url: string | null;
-    
+    banner_url?: string | null;   // optional, like Profile (missing = default cover)
 };
 
 export type Contacts = {
