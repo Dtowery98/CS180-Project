@@ -59,11 +59,9 @@ function makeStudentSection(
 /**
  * Creates the Supabase query mock used by getFreeTimeMatches.
  *
- * The action first awaits a basic query to check for an error. It then
- * performs one or more paginated queries using order() and range().
+ * The action performs paginated queries using order() and range().
  */
 function makeSupabaseMatchesClient(
-  initialResult: { data: any; error: any },
   pageResults: Array<{ data: any[]; error: any }>
 ) {
   const mockRange = jest.fn(
@@ -75,8 +73,6 @@ function makeSupabaseMatchesClient(
   query.select = jest.fn(() => query);
   query.order = mockOrder.mockImplementation(() => query);
   query.range = mockRange;
-  query.then = (resolve: any, reject: any) =>
-    Promise.resolve(initialResult).then(resolve, reject);
 
   return {
     client: {
@@ -313,12 +309,8 @@ describe("matches actions", () => {
       query.select = jest.fn(() => query);
       query.order = mockOrder.mockImplementation(() => query);
       query.range = mockRange;
-      query.then = (resolve: any, reject: any) =>
-        Promise.resolve({ data: [], error: null }).then(resolve, reject);
-
-      mockCreateClient.mockResolvedValue({
-        from: jest.fn(() => query),
-      });
+      const from = jest.fn(() => query);
+      mockCreateClient.mockResolvedValue({ from });
 
       const matches = await getFreeTimeMatches();
 
@@ -336,6 +328,7 @@ describe("matches actions", () => {
         [1000, 1999],
         [1012, 2011],
       ]);
+      expect(from.mock.calls).toHaveLength(mockRange.mock.calls.length);
 
       expect(mockOrder.mock.calls).toEqual([
         ["student_id"],
@@ -350,26 +343,11 @@ describe("matches actions", () => {
       ]);
     });
 
-    test("returns an empty array when the initial Supabase query fails", async () => {
-      const { client } = makeSupabaseMatchesClient(
-        { data: null, error: new Error("initial query failed") },
-        []
-      );
-      mockCreateClient.mockResolvedValue(client);
-
-      await expect(getFreeTimeMatches()).resolves.toEqual([]);
-
-      expect(consoleErrorSpy).toHaveBeenCalledWith(
-        "getFreeTimeMatches error:",
-        expect.objectContaining({ message: "initial query failed" })
-      );
-    });
-
     test("returns an empty array when a paginated Supabase query fails", async () => {
-      const { client } = makeSupabaseMatchesClient(
-        { data: null, error: null },
-        [{ data: [], error: new Error("page query failed") }]
-      );
+      const { client } = makeSupabaseMatchesClient([
+        { data: [makeStudentSection("user-1", "CS180")], error: null },
+        { data: [], error: new Error("page query failed") },
+      ]);
       mockCreateClient.mockResolvedValue(client);
 
       await expect(getFreeTimeMatches()).resolves.toEqual([]);
@@ -381,10 +359,7 @@ describe("matches actions", () => {
     });
 
     test("returns an empty array when no saved sections are found", async () => {
-      const { client } = makeSupabaseMatchesClient(
-        { data: null, error: null },
-        [{ data: [], error: null }]
-      );
+      const { client } = makeSupabaseMatchesClient([{ data: [], error: null }]);
       mockCreateClient.mockResolvedValue(client);
 
       await expect(getFreeTimeMatches()).resolves.toEqual([]);
@@ -405,7 +380,7 @@ describe("matches actions", () => {
         if (meetings.length > 0) slots.pop();
         return new Set(slots);
       });
-      const { client } = makeSupabaseMatchesClient({ data: [], error: null }, [
+      const { client } = makeSupabaseMatchesClient([
         {
           data: [
             makeStudentSection("user-1", "CS180"),

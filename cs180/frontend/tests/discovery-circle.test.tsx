@@ -143,3 +143,51 @@ describe("For You / Friends toggle", () => {
         expect(screen.getByText("No friends yet. Add people from For You!")).toBeInTheDocument();
     });
 });
+
+test("reveals one batch and fills the final circle with previously viewed portraits", () => {
+    const originalObserver = window.IntersectionObserver;
+    type Entry = Pick<IntersectionObserverEntry, "target" | "intersectionRatio" | "isIntersecting">;
+    const observers: { notify: (entries: Entry[]) => void; options: IntersectionObserverInit; observe: jest.Mock }[] = [];
+    window.IntersectionObserver = jest.fn((notify: (entries: Entry[]) => void, options: IntersectionObserverInit) => {
+        const observe = jest.fn();
+        observers.push({ notify, options, observe });
+        return { observe, disconnect: jest.fn() };
+    }) as unknown as typeof IntersectionObserver;
+
+    const people = Array.from({ length: 27 }, (_, index) => ({ ...matches[index % matches.length], id: String(index + 1) }));
+    const reveal = jest.fn();
+    const onSelect = jest.fn();
+    const entry = (target: Element) => ({ target, intersectionRatio: 1, isIntersecting: true });
+
+    try {
+        const { rerender } = render(<DiscoveryCircle people={people.slice(0, 24)} selectedId="1" onSelect={onSelect} onRevealMore={reveal} />);
+        const region = screen.getByRole("region", { name: "Your Circle portraits" });
+        const [firstGroup, , , , marker] = Array.from(region.children);
+        const [revealObserver, portraitObserver] = observers;
+        expect(region.querySelectorAll("button")).toHaveLength(24);
+        expect(revealObserver.options.root).toBe(region);
+        expect(revealObserver.options.rootMargin).toBe("0px 0px 200px 0px");
+        expect(revealObserver.observe.mock.calls[0][0]).toBe(marker);
+        expect(portraitObserver.observe.mock.calls.some(([target]) => target === marker)).toBe(false);
+
+        act(() => portraitObserver.notify([entry(firstGroup)]));
+        act(() => {
+            revealObserver.notify([entry(marker)]);
+            revealObserver.notify([entry(marker)]);
+        });
+        expect(reveal).toHaveBeenCalledTimes(1);
+
+        rerender(<DiscoveryCircle people={people} selectedId="1" onSelect={onSelect} />);
+        const finalGroup = region.lastElementChild!;
+        expect(region.contains(marker)).toBe(false);
+        expect(finalGroup.querySelectorAll("button")).toHaveLength(3);
+        act(() => observers.at(-1)!.notify([entry(finalGroup)]));
+
+        const earlierIds = [...firstGroup.querySelectorAll("button")].map((button) => button.dataset.profileId);
+        const finalIds = [...finalGroup.querySelectorAll("button")].map((button) => button.dataset.profileId);
+        expect(finalIds).toHaveLength(6);
+        expect(finalIds.filter((id) => earlierIds.includes(id))).toHaveLength(3);
+    } finally {
+        window.IntersectionObserver = originalObserver;
+    }
+});

@@ -147,31 +147,64 @@ const VIEW_TABS: { value: CircleView; label: string }[] = [
 type DiscoveryCircleProps = CircleProps & {
     view?: CircleView;
     onViewChange?: (view: CircleView) => void;
+    feedVersion?: number;
+    loading?: boolean;
+    onRevealMore?: () => void;
 };
 
-export default function DiscoveryCircle({ people, selectedId, onSelect, view = "forYou", onViewChange }: DiscoveryCircleProps) {
+export default function DiscoveryCircle({
+    people, selectedId, onSelect, view = "forYou", onViewChange, feedVersion = 0, loading = false, onRevealMore,
+}: DiscoveryCircleProps) {
     const reducedMotion = Boolean(useReducedMotion());
     const peopleById = new Map(people.map((person) => [person.id, person]));
     const uniquePeople = [...peopleById.values()];
     const activeIndex = Math.max(0, uniquePeople.findIndex((person) => person.id === selectedId));
     const activeId = uniquePeople[activeIndex]?.id ?? null;
     const scrollRef = useRef<HTMLDivElement>(null);
-    const [reused, setReused] = useState<{ lastId: string; gapCount: number; portraits: ReusedPortrait[] }>();
+    const revealRef = useRef<HTMLSpanElement>(null);
+    const viewed = useRef<{ scroller: HTMLDivElement; groups: Set<Element> } | null>(null);
+    const [reused, setReused] = useState<{ feed: string; lastId: string; gapCount: number; portraits: ReusedPortrait[] }>();
     const [selectedCopyId, setSelectedCopyId] = useState<string | null>(null);
+    const feed = `${view}:${feedVersion}`;
+    const hasMore = onRevealMore !== undefined;
     const groupSize = circleSpots.length;
+    const groupCount = Math.ceil(uniquePeople.length / groupSize);
     const finalGroupSize = uniquePeople.length % groupSize;
     const gapCount = finalGroupSize ? groupSize - finalGroupSize : 0;
-    const lastId = uniquePeople.length > groupSize && gapCount ? uniquePeople.at(-1)?.id : undefined;
+    const lastId = !hasMore && groupCount > 1 && gapCount ? uniquePeople.at(-1)?.id : undefined;
 
     useEffect(() => {
         const scroller = scrollRef.current;
-        const finalGroup = scroller?.lastElementChild;
-        if (!scroller || !finalGroup || lastId === undefined || typeof IntersectionObserver === "undefined") return;
+        const marker = revealRef.current;
+        if (!scroller || !marker || !onRevealMore || typeof IntersectionObserver === "undefined") return;
 
-        const viewedGroups = new Set<Element>();
+        let watching = true;
+        const observer = new IntersectionObserver((entries) => {
+            if (!watching || !entries.some((entry) => entry.isIntersecting)) return;
+            watching = false;
+            observer.disconnect();
+            onRevealMore();
+        }, { root: scroller, rootMargin: "0px 0px 200px 0px" });
+        observer.observe(marker);
+        return () => {
+            watching = false;
+            observer.disconnect();
+        };
+    }, [feed, groupCount, onRevealMore]);
+
+    useEffect(() => {
+        const scroller = scrollRef.current;
+        if (!scroller || (!hasMore && lastId === undefined) || typeof IntersectionObserver === "undefined") return;
+
+        const groups = Array.from(scroller.children).filter((child) => child !== revealRef.current);
+        const finalGroup = lastId === undefined ? undefined : groups.at(-1);
+        if (viewed.current?.scroller !== scroller) viewed.current = { scroller, groups: new Set() };
+        const viewedGroups = viewed.current.groups;
+        let watching = true;
         let finalGroupVisible = false;
         const visibleThreshold = 0.5;
         const observer = new IntersectionObserver((entries) => {
+            if (!watching) return;
             for (const { target, intersectionRatio } of entries) {
                 const isVisible = intersectionRatio >= visibleThreshold;
                 if (target === finalGroup) finalGroupVisible = isVisible;
@@ -182,30 +215,36 @@ export default function DiscoveryCircle({ people, selectedId, onSelect, view = "
             // Use the displayed photos, including the fallback art for profiles without an upload.
             const available: ReusedPortrait[] = [];
             for (const group of viewedGroups) {
+                if (group === finalGroup || !scroller.contains(group)) continue;
                 for (const button of group.querySelectorAll<HTMLButtonElement>("button[data-profile-id]")) {
                     const id = button.dataset.profileId;
                     const image = button.querySelector("img")?.src;
                     if (id && image) available.push({ id, image });
                 }
             }
+            if (!available.length || lastId === undefined) return;
             const portraits: ReusedPortrait[] = [];
             while (available.length > 0 && portraits.length < gapCount) {
                 const index = Math.floor(Math.random() * available.length);
                 portraits.push(available.splice(index, 1)[0]);
             }
 
-            setReused({ lastId, gapCount, portraits });
+            watching = false;
+            setReused({ feed, lastId, gapCount, portraits });
             observer.disconnect();
         }, { root: scroller, threshold: visibleThreshold });
 
-        for (const group of scroller.children) observer.observe(group);
-        return () => observer.disconnect();
-    }, [lastId, gapCount, view]);
+        for (const group of groups) observer.observe(group);
+        return () => {
+            watching = false;
+            observer.disconnect();
+        };
+    }, [feed, gapCount, groupCount, hasMore, lastId]);
 
     const finalOffset = Math.floor((uniquePeople.length - 1) / groupSize) * groupSize;
     const finalIds = new Set(uniquePeople.slice(finalOffset).map((person) => person.id));
     const repeatedPeople: CirclePerson[] = [];
-    if (reused && reused.lastId === lastId && reused.gapCount === gapCount) {
+    if (reused && reused.feed === feed && reused.lastId === lastId && reused.gapCount === gapCount) {
         for (const { id, image } of reused.portraits) {
             const person = peopleById.get(id);
             if (person && !finalIds.has(id)) repeatedPeople.push({ ...person, avatarUrl: person.avatarUrl ?? image });
@@ -262,20 +301,21 @@ export default function DiscoveryCircle({ people, selectedId, onSelect, view = "
                 )}
                 <div className="flex min-h-0 flex-1 items-start justify-center [container-type:size]">
                     <div className="@container relative aspect-[471/555] w-[min(100%,84.86cqh)] overflow-hidden rounded-[min(50px,8cqh)] border border-field-border bg-circle-surface">
-                        {view === "friends" && uniquePeople.length === 0 && (
+                        {view === "friends" && !loading && uniquePeople.length === 0 && (
                             <p className="absolute inset-0 flex items-center justify-center px-[10cqw] text-center text-[clamp(13px,4.5cqw,20px)] text-label">
                                 No friends yet. Add people from For You!
                             </p>
                         )}
                         <div
-                            key={view}
+                            key={feed}
                             ref={scrollRef}
                             role="region"
                             aria-label="Your Circle portraits"
                             tabIndex={0}
-                            className="panel-scrollbar absolute inset-0 right-1 overflow-x-hidden overflow-y-auto overscroll-y-contain pb-[18cqw] [&>*+*]:-mt-[8cqw]"
+                            className="panel-scrollbar absolute inset-0 right-1 overflow-x-hidden overflow-y-auto overscroll-y-contain pb-[18cqw] [&>div+div]:-mt-[8cqw]"
                         >
                             {groups}
+                            {hasMore && <span ref={revealRef} aria-hidden="true" className="block h-px" />}
                         </div>
                         <p className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex h-[18cqw] items-end justify-center bg-linear-to-b from-transparent via-background/85 to-background pb-[3cqw] text-center text-[clamp(13px,4.5cqw,22px)] leading-tight text-label">
                             click to view schedule
