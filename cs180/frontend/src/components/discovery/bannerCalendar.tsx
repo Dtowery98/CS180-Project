@@ -117,7 +117,7 @@ export default function BannerCalendar({ name, avatarUrl, bannerUrl, events, eve
                 )}
             </div>
             <div className="relative min-h-0 flex-1 [color-scheme:dark]">
-                <Calendar fillHeight extraEvents={events} eventLayerKey={eventLayerKey} eventLayerScope={transitionScope} />
+                <Calendar fillHeight fitHours={Boolean(editor)} extraEvents={events} eventLayerKey={eventLayerKey} eventLayerScope={transitionScope} />
                 {editor?.calendar}
             </div>
         </div>
