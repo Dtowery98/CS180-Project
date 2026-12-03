@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import NumberFlow from "@number-flow/react";
 import { useReducedMotion } from "motion/react";
 import ChatBubble from "../ui/chatBubble";
@@ -238,12 +238,13 @@ export default function DiscoveryCircle({ people, selectedId, onSelect, view = "
         <section className="min-h-0 min-w-0">
             <div className="mx-auto flex h-full w-full max-w-[520px] flex-col">
                 {onViewChange && (
-                    <div role="tablist" aria-label="Circle view" className="mx-auto mb-2 flex shrink-0 gap-1 rounded-full border border-field-border bg-circle-surface p-1">
-                        {VIEW_TABS.map((tab) => {
+                    <div role="tablist" aria-label="Circle view" className="mx-auto mb-2 flex shrink-0 gap-1 rounded-full border border-field-border bg-field p-1">
+                        {VIEW_TABS.map((tab, index) => {
                             const active = tab.value === view;
                             return (
+                                <Fragment key={tab.value}>
+                                {index > 0 && <span aria-hidden="true" className="my-1 w-px self-stretch bg-field-border" />}
                                 <button
-                                    key={tab.value}
                                     type="button"
                                     role="tab"
                                     aria-selected={active}
@@ -254,6 +255,7 @@ export default function DiscoveryCircle({ people, selectedId, onSelect, view = "
                                 >
                                     {tab.label}
                                 </button>
+                                </Fragment>
                             );
                         })}
                     </div>
