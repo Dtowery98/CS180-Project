@@ -1,4 +1,5 @@
 import type { IDatabase } from "./IDatabase";
+import { fakeDiscoveryDemo } from "./fakeDiscoveryDemo";
 
 import type {
     Profile,
@@ -306,11 +307,22 @@ export class FakeDatabase implements IDatabase {
     // PROFILE METHODS
     // -------------------------
 
-    async getProfile(userId: string): Promise<Profile | null> {
-        const profile = this.profiles.find(
-            profile => profile.id === userId
+    constructor() {
+        if (!fakeDiscoveryDemo) return;
+        const created_at = new Date().toISOString();
+        this.friendRequests.push(
+            { sender_id: "user-1", receiver_id: "demo-00001", status: "accepted", created_at },
+            { sender_id: "demo-00002", receiver_id: "user-1", status: "pending", created_at },
+            { sender_id: "user-1", receiver_id: "demo-00003", status: "pending", created_at },
         );
+    }
 
+    private findProfile(userId: string) {
+        return this.profiles.find((profile) => profile.id === userId) ?? fakeDiscoveryDemo?.byId.get(userId)?.profile;
+    }
+
+    async getProfile(userId: string): Promise<Profile | null> {
+        const profile = this.findProfile(userId);
         return profile ? { ...profile } : null;
     }
 
@@ -473,6 +485,11 @@ export class FakeDatabase implements IDatabase {
     }
 
     async getMySections(userId: string): Promise<SectionResult[]> {
+        const demoStudent = fakeDiscoveryDemo?.byId.get(userId);
+        if (demoStudent) {
+            return this.sections.filter(({ course_code }) => course_code === demoStudent.courseCode)
+                .map((section) => this.buildSectionResult(section));
+        }
         const savedSections = this.studentSections.filter(
             saved => saved.student_id === userId
         );
@@ -513,6 +530,9 @@ export class FakeDatabase implements IDatabase {
             const sections = await this.getMySections(profile.id);
             if (sections.some((s) => s.course_code === courseCode)) ids.push(profile.id);
         }
+        for (const student of fakeDiscoveryDemo?.students ?? []) {
+            if (student.courseCode === courseCode) ids.push(student.card.id);
+        }
         return ids;
     }
 
@@ -521,10 +541,15 @@ export class FakeDatabase implements IDatabase {
         for (const profile of this.profiles) {
             if ((await this.getMyClubIds(profile.id)).includes(clubId)) ids.push(profile.id);
         }
+        for (const student of fakeDiscoveryDemo?.students ?? []) {
+            if (student.clubIds.includes(clubId)) ids.push(student.card.id);
+        }
         return ids;
     }
 
     async getMyClubIds(userId: string): Promise<number[]> {
+        const demoStudent = fakeDiscoveryDemo?.byId.get(userId);
+        if (demoStudent) return [...demoStudent.clubIds];
         return this.studentClubs
             .filter(row => row.student_id === userId)
             .map(row => row.club_id);
@@ -595,7 +620,7 @@ export class FakeDatabase implements IDatabase {
         return this.friendRequests
             .filter((r) => r.receiver_id === userId && r.status === "pending")
             .map((r) => {
-                const sender = this.profiles.find((p) => p.id === r.sender_id);
+                const sender = this.findProfile(r.sender_id);
                 return {
                     sender_id: r.sender_id,
                     full_name: sender?.full_name ?? "Unknown",
@@ -610,7 +635,7 @@ export class FakeDatabase implements IDatabase {
             .filter((r) => r.status === "accepted" && (r.sender_id === userId || r.receiver_id === userId))
             .map((r) => (r.sender_id === userId ? r.receiver_id : r.sender_id))
             .map((id) => {
-                const profile = this.profiles.find((p) => p.id === id);
+                const profile = this.findProfile(id);
                 return {
                     id,
                     full_name: profile?.full_name ?? "Unknown",

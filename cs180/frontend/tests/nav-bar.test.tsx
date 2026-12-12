@@ -92,12 +92,12 @@ test("pages can replace the search bar and the right-side buttons", () => {
   expect(screen.queryByRole("button", { name: "Open account menu" })).not.toBeInTheDocument();
 });
 
-test("the inbox button opens and closes your friend list", () => {
+test("the inbox button opens and closes your friend list", async () => {
   render(<NavBar name="Alex Smith" avatarUrl={null} />);
   expect(screen.queryByRole("dialog", { name: "Inbox" })).not.toBeInTheDocument();
 
   fireEvent.click(screen.getByRole("button", { name: "Inbox: friends and requests" }));
-  expect(screen.getByRole("dialog", { name: "Inbox" })).toBeInTheDocument();
+  expect(await screen.findByRole("dialog", { name: "Inbox" })).toBeInTheDocument();
 
   fireEvent.click(screen.getByRole("button", { name: "Close inbox" }));
   expect(screen.queryByRole("dialog", { name: "Inbox" })).not.toBeInTheDocument();

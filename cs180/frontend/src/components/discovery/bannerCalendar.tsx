@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState, type ReactNode, type Ref } from "react";
+import { memo, useState, type ReactNode, type Ref } from "react";
 import Image from "next/image";
-import { AnimatePresence, motion, usePresence, useReducedMotion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import { UserRoundCheck } from "lucide-react";
 import Calendar, { type CalendarEvent } from "@/components/ui/calendar";
 import { ActionSwapCascadeText } from "@/components/ui/action-swap-cascade";
@@ -23,7 +23,9 @@ type BannerCalendarProps = {
     hasSelection?: boolean;
     eventLayerKey: string | null;
     transitionScope?: string;
+    imageScope?: string;
     onAdd?: () => void;              // clicked Add / Accept
+    warmClubs?: () => void;
     onClubsClick?: () => void;       // clicked Clubs (opens their clubs pop-up)
     editor?: {
         banner: ReactNode;
@@ -33,34 +35,55 @@ type BannerCalendarProps = {
     };
 };
 
+const ScheduleCalendar = memo(Calendar);
+
 function ImageLayer({ src, alt, fallback }: { src: string; alt: string; fallback: string }) {
-    const [present, remove] = usePresence();
     const reduce = useReducedMotion();
-    const [failed, setFailed] = useState(false);
+    const [shown, setShown] = useState<string | null>(null);
+    const [failed, setFailed] = useState<string | null>(null);
+    const target = failed === src ? fallback : src;
 
-    // Hold the outgoing image opaque until the incoming layer covers it.
-    useEffect(() => {
-        if (present || !remove) return;
-        const timer = setTimeout(remove, reduce ? 0 : DISCOVERY_FADE_SECONDS * 1000);
-        return () => clearTimeout(timer);
-    }, [present, reduce, remove]);
+    // Keep the last fully painted image mounted while its replacement decodes.
+    return (
+        <>
+            {shown && <DecodedImage key={shown} src={shown} alt={shown === target ? alt : ""} duration={0} />}
+            {shown !== target && (
+                <DecodedImage key={target} src={target} alt={alt}
+                    duration={reduce || !shown ? 0 : DISCOVERY_FADE_SECONDS}
+                    onReady={() => setShown(target)}
+                    onError={() => setFailed(src)} />
+            )}
+        </>
+    );
+}
 
+function DecodedImage({ src, alt, duration, onReady, onError }: {
+    src: string; alt: string; duration: number; onReady?: () => void; onError?: () => void;
+}) {
+    const [ready, setReady] = useState(false);
     return (
         <motion.img
-            src={failed ? fallback : src}
-            onError={() => setFailed(true)}
+            src={src}
             alt={alt}
-            aria-hidden={!present || undefined}
+            onLoad={async ({ currentTarget }) => {
+                try {
+                    await currentTarget.decode?.();
+                } catch {
+                    if (!currentTarget.naturalWidth) return onError?.();
+                }
+                setReady(true);
+            }}
+            onError={onError}
             className="absolute inset-0 size-full bg-calendar-surface object-cover"
-            style={{ zIndex: present ? 1 : 0 }}
-            initial={reduce ? false : { opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: reduce ? 0 : DISCOVERY_FADE_SECONDS }}
+            initial={false}
+            animate={{ opacity: ready ? 1 : 0 }}
+            transition={{ duration }}
+            onAnimationComplete={() => { if (ready) onReady?.(); }}
         />
     );
 }
 
-export default function BannerCalendar({ cardRef, name, avatarUrl, bannerUrl, events, eventLayerKey, transitionScope, friendStatus = "none", loading = false, busy = false, hasSelection = false, onAdd, onClubsClick, onScheduleRetry, editor }: BannerCalendarProps) {
+export default function BannerCalendar({ cardRef, name, avatarUrl, bannerUrl, events, eventLayerKey, transitionScope, imageScope = transitionScope, friendStatus = "none", loading = false, busy = false, hasSelection = false, onAdd, warmClubs, onClubsClick, onScheduleRetry, editor }: BannerCalendarProps) {
 
     // What the Add button says and whether it can be clicked
     const addLabel =
@@ -73,9 +96,7 @@ export default function BannerCalendar({ cardRef, name, avatarUrl, bannerUrl, ev
         <div ref={cardRef} className={`flex min-h-0 min-w-0 flex-col overflow-hidden rounded-3xl bg-calendar-surface lg:rounded-[calc(50*var(--frame-unit,0.9px))] ${editor ? "h-full" : ""}`}>
             <div className="relative h-[min(273px,45%)] shrink-0 overflow-hidden [container-type:size] lg:h-[calc(273*var(--frame-unit,0.9px))]">
                 <div className="absolute inset-0 isolate">
-                    <AnimatePresence key={transitionScope} initial={false}>
-                        <ImageLayer key={bannerUrl ?? DISCOVERY_BANNER} src={bannerUrl ?? DISCOVERY_BANNER} fallback={DISCOVERY_BANNER} alt="" />
-                    </AnimatePresence>
+                    <ImageLayer key={imageScope} src={bannerUrl ?? DISCOVERY_BANNER} fallback={DISCOVERY_BANNER} alt="" />
                     <div
                         className="absolute inset-0 z-10"
                         style={{ backgroundImage: "linear-gradient(90deg, #000c 0%, #000a 46.154%, #0005 76.923%, transparent 100%)" }}
@@ -83,9 +104,7 @@ export default function BannerCalendar({ cardRef, name, avatarUrl, bannerUrl, ev
                 </div>
                 {editor?.banner}
                 <div className={`absolute left-[10px] top-[14%] isolate size-[55cqh] overflow-hidden rounded-full bg-white/10 ${editor ? "z-20 max-sm:size-[35cqh]" : ""}`}>
-                    <AnimatePresence key={transitionScope} initial={false}>
-                        {avatarUrl && <ImageLayer key={avatarUrl} src={avatarUrl} fallback={DISCOVERY_AVATAR} alt={name ?? ""} />}
-                    </AnimatePresence>
+                    {avatarUrl && <ImageLayer key={imageScope} src={avatarUrl} fallback={DISCOVERY_AVATAR} alt={name ?? ""} />}
                     {editor?.avatar}
                 </div>
                 {editor ? (
@@ -111,6 +130,8 @@ export default function BannerCalendar({ cardRef, name, avatarUrl, bannerUrl, ev
                         </p>
                         <button
                             type="button"
+                            onPointerEnter={warmClubs}
+                            onFocus={warmClubs}
                             onClick={onClubsClick}
                             disabled={name === null || !onClubsClick}
                             className="h-[clamp(26px,16cqh,44px)] w-[clamp(68px,43cqh,116px)] shrink-0 cursor-pointer rounded-full border border-control-border bg-control-dark text-[clamp(11px,6cqh,16px)] font-semibold text-[#fafafa] disabled:cursor-default disabled:opacity-60"
@@ -122,7 +143,7 @@ export default function BannerCalendar({ cardRef, name, avatarUrl, bannerUrl, ev
                 )}
             </div>
             <div className="relative min-h-0 flex-1 [color-scheme:dark]" role="region" aria-label="Schedule" aria-busy={busy}>
-                <Calendar fillHeight hideScrollbar={Boolean(editor)} extraEvents={events} eventLayerKey={eventLayerKey} eventLayerScope={transitionScope} />
+                <ScheduleCalendar fillHeight hideScrollbar={Boolean(editor)} extraEvents={events} eventLayerKey={eventLayerKey} eventLayerScope={transitionScope} />
                 {busy && (
                     <div key={transitionScope} className={styles.scheduleSkeleton} aria-hidden="true">
                         <span /><span /><span /><span />

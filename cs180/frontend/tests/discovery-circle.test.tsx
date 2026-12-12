@@ -156,17 +156,25 @@ test("reveals one batch and fills the final circle with previously viewed portra
 
     const people = Array.from({ length: 27 }, (_, index) => ({ ...matches[index % matches.length], id: String(index + 1) }));
     const reveal = jest.fn();
+    const prefetch = jest.fn();
     const onSelect = jest.fn();
     const entry = (target: Element) => ({ target, intersectionRatio: 1, isIntersecting: true });
 
     try {
-        const { rerender } = render(<DiscoveryCircle people={people.slice(0, 24)} selectedId="1" onSelect={onSelect} onRevealMore={reveal} />);
+        const { rerender } = render(<DiscoveryCircle people={people.slice(0, 24)} selectedId="1" onSelect={onSelect} onRevealMore={reveal} onPrefetchMore={prefetch} />);
         const region = screen.getByRole("region", { name: "Your Circle portraits" });
         const [firstGroup, , , , marker] = Array.from(region.children);
-        const [revealObserver, portraitObserver] = observers;
+        const [revealObserver, prefetchObserver, portraitObserver] = observers;
         expect(region.querySelectorAll("button")).toHaveLength(24);
+        expect(prefetchObserver.options.rootMargin).toBe("0px 0px 1500px 0px");
+        act(() => {
+            prefetchObserver.notify([entry(marker)]);
+            prefetchObserver.notify([entry(marker)]);
+        });
+        expect(prefetch).toHaveBeenCalledTimes(1);
+        expect(reveal).not.toHaveBeenCalled();
         expect(revealObserver.options.root).toBe(region);
-        expect(revealObserver.options.rootMargin).toBe("0px 0px 200px 0px");
+        expect(revealObserver.options.rootMargin).toBe("0px 0px 600px 0px");
         expect(revealObserver.observe.mock.calls[0][0]).toBe(marker);
         expect(portraitObserver.observe.mock.calls.some(([target]) => target === marker)).toBe(false);
 

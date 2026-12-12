@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import DiscoveryClient from "@/app/discovery/discoveryClient";
 import { readDiscoveryFeed, searchDiscoveryPeople } from "@/app/discovery/actions";
 import { acceptFriendRequest, getFriendStatus, sendFriendRequest } from "@/app/friends/actions";
-import { getFreeTimeMatches } from "@/app/matches/actions";
+import { getFreeTimeMatches, getStudentClubs } from "@/app/matches/actions";
 import { searchSections } from "@/app/onboarding/step2/actions";
 import { getClubOptions } from "@/app/onboarding/step3/actions";
 import type { DiscoveryCard } from "@/app/discovery/feedTypes";
@@ -69,6 +69,15 @@ beforeEach(() => {
 });
 
 afterEach(() => { global.fetch = originalFetch; });
+
+test("loads clubs only when the selected profile's dialog opens", async () => {
+    jest.mocked(getStudentClubs).mockClear();
+    await renderFeed();
+    fireEvent.click(screen.getByText("Select other student"));
+    expect(getStudentClubs).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Clubs" }));
+    await waitFor(() => expect(getStudentClubs).toHaveBeenCalledWith("student-2"));
+});
 
 test("keeps prefetch errors quiet and offers retry if revealing the page also fails", async () => {
     let deliver!: (page: { cards: DiscoveryCard[]; nextCursor: string; count: null }) => void;

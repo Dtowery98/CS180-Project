@@ -5,6 +5,7 @@ import type { DiscoveryFilter } from "@/services/types";
 import { after } from "next/server";
 import { createClient } from "@/utils/supabase/server";
 import { getFreeTimeMatches, getFriendMatches } from "@/app/matches/actions";
+import { fakeDiscoveryDemo } from "@/services/database/fakeDiscoveryDemo";
 import type { DiscoveryCard, DiscoveryPage, DiscoveryQuery, DiscoveryView } from "./feedTypes";
 
 // Ids of the students who take this class / are in this club
@@ -31,6 +32,20 @@ function compactFeedEnabled() {
 
 async function readLegacyCards(query: DiscoveryQuery): Promise<DiscoveryCard[]> {
     const { view, filter } = query;
+    if (fakeDiscoveryDemo && view === "forYou") {
+        const viewer = await createAuthProvider().getCurrentUser();
+        if (!viewer) return [];
+        if (!filter) return fakeDiscoveryDemo.cards;
+        if (filter.kind === "person") {
+            const card = fakeDiscoveryDemo.byId.get(filter.id)?.card;
+            return card ? [card] : [];
+        }
+        return fakeDiscoveryDemo.students
+            .filter((student) => filter.kind === "class"
+                ? student.courseCode === filter.code
+                : student.clubIds.includes(filter.id))
+            .map(({ card }) => card);
+    }
     const [matches, ids] = await Promise.all([
         view === "friends" ? getFriendMatches() : getFreeTimeMatches(),
         !filter ? null : filter.kind === "person" ? [filter.id] : getStudentIdsFor(filter),

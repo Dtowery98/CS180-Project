@@ -5,7 +5,7 @@ import DiscoveryCircle from "@/components/discovery/discoveryCircle";
 import NavBar from "@/components/navBar/navBar";
 import type { CircleView } from "@/components/discovery/discoveryCircle";
 import { getStudentClubs } from "@/app/matches/actions";
-import ClubsModal from "@/components/discovery/clubsModal";
+import dynamic from "next/dynamic";
 import { sendFriendRequest, acceptFriendRequest, getFriendStatus } from "@/app/friends/actions";
 import type { FriendStatus } from "@/services/types";
 import DiscoverySearch, { type DiscoverySelection } from "@/components/discovery/discoverySearch";
@@ -13,6 +13,10 @@ import { useViewerData } from "@/components/viewerData/viewerData";
 import { DISCOVERY_AVATAR, useDiscoveryPanel } from "@/components/discovery/useDiscoveryPanel";
 import type { DiscoveryPage } from "./feedTypes";
 import { useDiscoveryFeed } from "./useDiscoveryFeed";
+
+const loadClubs = () => import("@/components/discovery/clubsModal");
+const ClubsModal = dynamic(loadClubs);
+const emptyEvents: NonNullable<ReturnType<typeof useDiscoveryPanel>["events"]> = [];
 
 function InitialFeed({ feed, onLoad }: { feed: Promise<DiscoveryPage | null>; onLoad: (page: DiscoveryPage | null) => void }) {
     const page = use(feed);
@@ -66,17 +70,17 @@ export default function DiscoveryClient({ initialFeed }: { initialFeed: Promise<
     const [clubsOpenFor, setClubsOpenFor] = useState<string | null>(null);
     const clubsLoading = selectedId !== null && clubs?.studentId !== selectedId;
 
-    // Whenever the selected person changes, load their clubs
+    const clubsOpen = canInteract && clubsOpenFor === selectedId;
     useEffect(() => {
-        if (!selectedId) return;
+        if (!clubsOpen || !selectedId || !clubsLoading) return;
         let cancelled = false;
-        getStudentClubs(selectedId).then((names) => {
+        getStudentClubs(selectedId).catch(() => []).then((names) => {
             if (!cancelled) setClubs({ studentId: selectedId, names });
         });
         return () => {
             cancelled = true;
         };
-    }, [selectedId]);
+    }, [clubsOpen, clubsLoading, selectedId]);
 
     const relationshipKey = viewer && selectedId ? `${viewer.id}:${selectedId}` : null;
     const [friendStatuses, setFriendStatuses] = useState(() => new Map<string, FriendStatus>());
@@ -143,6 +147,29 @@ export default function DiscoveryClient({ initialFeed }: { initialFeed: Promise<
 
 
 
+    const selectProfile = useCallback((id: string) => {
+        setClubsOpenFor(null);
+        setPreferredId(id);
+    }, []);
+    const banners = useMemo(() => new Map(visibleMatches.map(m => [m.id, m.banner_url])), [visibleMatches]);
+    const bannerCache = useRef(new Map<string, HTMLImageElement>());
+    useEffect(() => {
+        bannerCache.current.clear();
+    }, [viewerId, feedVersion]);
+    const preview = useCallback((id: string | null) => {
+        if (!id) return cancelHover();
+        hover(id);
+        const url = banners.get(id);
+        const warmed = bannerCache.current;
+        if (!url || warmed.has(url)) return;
+        const image = new Image();
+        image.fetchPriority = "low";
+        warmed.set(url, image);
+        image.onerror = () => { if (warmed.get(url) === image) warmed.delete(url); };
+        image.src = url;
+        if (warmed.size > 4) warmed.delete(warmed.keys().next().value!);
+    }, [banners, hover, cancelHover]);
+
     const people = useMemo(() => visibleMatches.map((m) => ({
         id: m.id,
         name: m.full_name,
@@ -168,25 +195,21 @@ export default function DiscoveryClient({ initialFeed }: { initialFeed: Promise<
                     loading={loading || feedError === "page"}
                     busy={pending}
                     hasSelection={Boolean(selectedId)}
-                    events={events ?? []}
+                    imageScope={JSON.stringify([viewerId, feedVersion])}
+                    events={events ?? emptyEvents}
                     eventLayerKey={events ? selectedId : null}
                     transitionScope={`${viewerId ?? ""}:${selectedId ?? ""}`}
                     onScheduleRetry={failed ? retry : undefined}
                     friendStatus={canInteract ? friendStatus : undefined}
                     onAdd={canInteract && friendStatus !== undefined ? handleAdd : undefined}
-                    onClubsClick={canInteract && !clubsLoading ? () => setClubsOpenFor(selectedId) : undefined}
+                    warmClubs={() => { void loadClubs(); }}
+                    onClubsClick={canInteract ? () => setClubsOpenFor(selectedId) : undefined}
                 />
                 <DiscoveryCircle
                     people={people}
                     selectedId={selectedId}
-                    onSelect={(id) => {
-                        setClubsOpenFor(null);
-                        setPreferredId(id);
-                    }}
-                    onHover={(id) => {
-                        if (id && id !== selectedId) hover(id);
-                        else cancelHover();
-                    }}
+                    onSelect={selectProfile}
+                    onHover={preview}
                     view={view}
                     onViewChange={changeView}
                     feedVersion={feedVersion}
@@ -196,13 +219,13 @@ export default function DiscoveryClient({ initialFeed }: { initialFeed: Promise<
                 />
             </div>
 
-            <ClubsModal
-                open={canInteract && clubsOpenFor !== null && clubsOpenFor === selectedId}
+            {clubsOpen && <ClubsModal
+                open
                 onClose={() => setClubsOpenFor(null)}
                 name={selected?.full_name ?? null}
                 clubs={clubsLoading ? [] : clubs?.names ?? []}
                 loading={clubsLoading}
-            />
+            />}
             <p role="status" className="sr-only">{loading || loadingMore ? "Loading matches" : pending ? "Loading schedule" : ""}</p>
             {feedError && (
                 <div className="fixed inset-x-4 bottom-4 z-50 mx-auto flex w-fit items-center gap-3 rounded-xl border border-field-border bg-control-dark px-4 py-3 text-sm text-foreground">
