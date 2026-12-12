@@ -139,8 +139,23 @@ describe("For You / Friends toggle", () => {
     });
 
     test("shows an empty message when you have no friends yet", () => {
-        render(<DiscoveryCircle people={[]} selectedId={null} onSelect={jest.fn()} view="friends" onViewChange={jest.fn()} />);
+        render(<DiscoveryCircle people={[]} selectedId={null} onSelect={jest.fn()} view="friends" onViewChange={jest.fn()} onAddClasses={jest.fn()} />);
+        expect(screen.queryByRole("button", { name: "Add classes" })).not.toBeInTheDocument();
         expect(screen.getByText("No friends yet. Add people from For You!")).toBeInTheDocument();
+    });
+
+    test("offers the class editor only for the unfiltered For You empty state", () => {
+        const onAddClasses = jest.fn();
+        const props = { people: [], selectedId: null, onSelect: jest.fn(), onAddClasses };
+        const { rerender } = render(<DiscoveryCircle {...props} />);
+
+        fireEvent.click(screen.getByRole("button", { name: "Add classes" }));
+        expect(onAddClasses).toHaveBeenCalledTimes(1);
+        expect(screen.queryByText("click to view schedule")).not.toBeInTheDocument();
+
+        rerender(<DiscoveryCircle {...props} filtered />);
+        expect(screen.getByText("No people match this search.")).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Add classes" })).not.toBeInTheDocument();
     });
 });
 

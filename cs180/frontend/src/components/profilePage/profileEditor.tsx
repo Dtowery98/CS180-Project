@@ -21,7 +21,8 @@ type ProfileEditorProps = {
   viewer: Viewer;
   name: string;
   discoveryCardRef?: RefObject<HTMLDivElement | null>;
-  onSaveName: (name: string) => void;
+  onSaveName?: (name: string) => void;
+  initialPanel?: "profile" | "classes";
   onClose: () => void;
 };
 
@@ -34,8 +35,8 @@ const titles: Record<Panel, string> = {
 
 const action = "inline-flex min-h-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-control-border bg-control-dark px-3 text-sm font-semibold text-foreground disabled:opacity-50";
 
-export default function ProfileEditor({ viewer, name, discoveryCardRef, onSaveName, onClose }: ProfileEditorProps) {
-  const [panel, setPanel] = useState<Panel>("profile");
+export default function ProfileEditor({ viewer, name, discoveryCardRef, onSaveName, initialPanel = "profile", onClose }: ProfileEditorProps) {
+  const [panel, setPanel] = useState<Panel>(initialPanel);
   const [draftName, setDraftName] = useState(name);
   const [panelSaving, setPanelSaving] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -94,7 +95,7 @@ export default function ProfileEditor({ viewer, name, discoveryCardRef, onSaveNa
 
   function dismiss() {
     if (saving) return;
-    if (panel === "profile") onClose();
+    if (panel === initialPanel) onClose();
     else setPanel("profile");
   }
 
@@ -119,7 +120,7 @@ export default function ProfileEditor({ viewer, name, discoveryCardRef, onSaveNa
           <header className="flex shrink-0 items-center justify-between gap-3 px-4 pb-3 pt-4 sm:px-6 sm:pt-5">
             <h2 className="text-xl font-semibold sm:text-2xl">{titles[panel]}</h2>
             <button type="button" onClick={dismiss} disabled={saving} className={action}>
-              Back to profile
+              {panel === initialPanel ? "Done" : "Back to profile"}
             </button>
           </header>
         )}
@@ -153,7 +154,7 @@ export default function ProfileEditor({ viewer, name, discoveryCardRef, onSaveNa
                         event.preventDefault();
                         const next = draftName.trim() || name;
                         setDraftName(next);
-                        onSaveName(next);
+                        onSaveName?.(next);
                       }}
                     >
                       <ProfileInfo name={draftName} editing compact onChange={({ name }) => setDraftName(name)} />

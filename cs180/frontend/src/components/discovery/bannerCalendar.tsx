@@ -17,10 +17,8 @@ type BannerCalendarProps = {
     bannerUrl?: string | null;    // their banner 
     events: CalendarEvent[];      // their classes, ready for the calendar
     friendStatus?: FriendStatus;     // how you relate to this person
-    loading?: boolean;
     busy?: boolean;
     onScheduleRetry?: () => void;
-    hasSelection?: boolean;
     eventLayerKey: string | null;
     transitionScope?: string;
     imageScope?: string;
@@ -83,7 +81,7 @@ function DecodedImage({ src, alt, duration, onReady, onError }: {
     );
 }
 
-export default function BannerCalendar({ cardRef, name, avatarUrl, bannerUrl, events, eventLayerKey, transitionScope, imageScope = transitionScope, friendStatus = "none", loading = false, busy = false, hasSelection = false, onAdd, warmClubs, onClubsClick, onScheduleRetry, editor }: BannerCalendarProps) {
+export default function BannerCalendar({ cardRef, name, avatarUrl, bannerUrl, events, eventLayerKey, transitionScope, imageScope = transitionScope, friendStatus = "none", busy = false, onAdd, warmClubs, onClubsClick, onScheduleRetry, editor }: BannerCalendarProps) {
 
     // What the Add button says and whether it can be clicked
     const addLabel =
@@ -109,7 +107,7 @@ export default function BannerCalendar({ cardRef, name, avatarUrl, bannerUrl, ev
                 </div>
                 {editor ? (
                     <div className="absolute bottom-[6%] left-[min(22px,8cqh)] right-3 z-20">{editor.details}</div>
-                ) : (!loading || name) && (
+                ) : name && (
                   <div className="absolute bottom-[6%] left-[min(22px,8cqh)] right-3">
                     <button
                         type="button"
@@ -126,7 +124,7 @@ export default function BannerCalendar({ cardRef, name, avatarUrl, bannerUrl, ev
                     </button>
                     <div className="mt-0.5 flex items-center gap-2">
                         <p className="truncate text-[clamp(14px,13.2cqh,36px)] font-semibold leading-none text-white">
-                            {name ?? (hasSelection ? null : "No matches yet")}
+                            {name}
                         </p>
                         <button
                             type="button"
