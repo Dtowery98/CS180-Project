@@ -1,5 +1,6 @@
 "use server";
 
+import { ACTIVE_TERM } from "@/utils/term";
 import { createClient } from "@/utils/supabase/server";
 import { createAuthProvider, createDatabase } from "@/services/providers";
 import type { Profile, SectionResult } from "@/services/types";
@@ -128,6 +129,7 @@ async function computeMatches(userId: string): Promise<Match[]> {
                 profiles ( full_name, avatar_url, banner_url ),
                 sections ( course_code, meetings ( days, start_time, end_time ) )
             `)
+            .eq("term_code", ACTIVE_TERM)
             .order("student_id")
             .order("term_code")
             .order("crn")

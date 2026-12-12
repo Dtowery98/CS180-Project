@@ -71,6 +71,7 @@ function makeSupabaseMatchesClient(
 
   const query: any = {};
   query.select = jest.fn(() => query);
+  query.eq = jest.fn(() => query);
   query.order = mockOrder.mockImplementation(() => query);
   query.range = mockRange;
 
@@ -307,6 +308,7 @@ describe("matches actions", () => {
       const mockOrder = jest.fn();
       const query: any = {};
       query.select = jest.fn(() => query);
+      query.eq = jest.fn(() => query);
       query.order = mockOrder.mockImplementation(() => query);
       query.range = mockRange;
       const from = jest.fn(() => query);

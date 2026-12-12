@@ -46,6 +46,7 @@ describe("SupabaseDatabase core operations", () => {
     const q = query({ data: [], error: null });
     mockCreateClient.mockResolvedValue({ from: jest.fn().mockReturnValue(q) });
     await expect(db.searchSections(" cs010 ")).resolves.toEqual([]);
+    expect(q.eq).toHaveBeenCalledWith("term_code", "202710");
     expect(q.ilike).toHaveBeenCalledWith("course_code", "%cs 010%");
     expect(q.order).toHaveBeenCalledWith("course_code");
     expect(q.limit).toHaveBeenCalledWith(100);
@@ -54,24 +55,24 @@ describe("SupabaseDatabase core operations", () => {
   test("inserts sections and ignores only duplicate-key errors", async () => {
     const q = query({ data: null, error: null });
     mockCreateClient.mockResolvedValue({ from: jest.fn().mockReturnValue(q) });
-    await db.addSection("u1", "202640", "12345");
-    expect(q.insert).toHaveBeenCalledWith({ student_id: "u1", term_code: "202640", crn: "12345" });
+    await db.addSection("u1", "202710", "12345");
+    expect(q.insert).toHaveBeenCalledWith({ student_id: "u1", term_code: "202710", crn: "12345" });
 
     mockCreateClient.mockResolvedValue({ from: jest.fn().mockReturnValue(query({ error: { code: "23505" } })) });
-    await expect(db.addSection("u1", "202640", "12345")).resolves.toBeUndefined();
+    await expect(db.addSection("u1", "202710", "12345")).resolves.toBeUndefined();
     mockCreateClient.mockResolvedValue({ from: jest.fn().mockReturnValue(query({ error: { code: "42501" } })) });
-    await expect(db.addSection("u1", "202640", "12345")).rejects.toMatchObject({ code: "42501" });
+    await expect(db.addSection("u1", "202710", "12345")).rejects.toMatchObject({ code: "42501" });
   });
 
   test("does not connect for empty removals and filters deletion by user, term, and CRNs", async () => {
-    await db.removeSections("u1", "202640", []);
+    await db.removeSections("u1", "202710", []);
     expect(mockCreateClient).not.toHaveBeenCalled();
 
     const q = query();
     mockCreateClient.mockResolvedValue({ from: jest.fn().mockReturnValue(q) });
-    await db.removeSections("u1", "202640", ["12345", "23456"]);
+    await db.removeSections("u1", "202710", ["12345", "23456"]);
     expect(q.eq).toHaveBeenNthCalledWith(1, "student_id", "u1");
-    expect(q.eq).toHaveBeenNthCalledWith(2, "term_code", "202640");
+    expect(q.eq).toHaveBeenNthCalledWith(2, "term_code", "202710");
     expect(q.in).toHaveBeenCalledWith("crn", ["12345", "23456"]);
   });
 

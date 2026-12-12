@@ -28,7 +28,7 @@ jest.mock("next/dynamic", () => () => function MockClassSearch(props: ClassSearc
 
 function section(course_code: string, crn: string, class_type = "Lecture"): SectionResult {
   return {
-    term_code: "202640",
+    term_code: "202710",
     crn,
     course_code,
     section: "001",
@@ -100,7 +100,7 @@ test("adding a class saves it right away and puts it on the calendar", async () 
   });
 
   expect(added).toBe(true);
-  expect(addSection).toHaveBeenCalledWith("202640", "2001");
+  expect(addSection).toHaveBeenCalledWith("202710", "2001");
   expect(calendarClasses()).toEqual(["CS 100 Lecture 001", "MATH 10 Lecture 001"]);
   fireEvent.click(screen.getByRole("button", { name: "Back to profile" }));
   expect(calendarClasses()).toEqual(["CS 100 Lecture 001", "MATH 10 Lecture 001"]);
@@ -114,7 +114,7 @@ test("classes you already have are skipped", async () => {
   });
 
   expect(addSection).toHaveBeenCalledTimes(1);
-  expect(addSection).toHaveBeenCalledWith("202640", "1002");
+  expect(addSection).toHaveBeenCalledWith("202710", "1002");
   expect(calendarClasses()).toEqual(["CS 100 Lecture 001", "CS 100 Laboratory 001"]);
 });
 
@@ -173,7 +173,7 @@ test("removing a class also drops the linked sections the server removed", async
     await search.onRemove(cs100);
   });
 
-  expect(removeSection).toHaveBeenCalledWith("202640", "1001");
+  expect(removeSection).toHaveBeenCalledWith("202710", "1001");
   expect(calendarClasses()).toEqual(["MATH 10 Lecture 001"]);
 });
 

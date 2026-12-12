@@ -1,3 +1,4 @@
+import { ACTIVE_TERM } from "@/utils/term";
 import { createClient } from "@/utils/supabase/server";
 import type { IDatabase } from "./IDatabase";
 
@@ -208,6 +209,7 @@ export class SupabaseDatabase implements IDatabase {
         const { data, error } = await supabase
             .from("sections")
             .select(sectionColumns)
+            .eq("term_code", ACTIVE_TERM)
             .ilike("course_code", `%${search}%`)
             .order("course_code")
             .limit(100);
@@ -222,6 +224,7 @@ export class SupabaseDatabase implements IDatabase {
         const pageSize = 1000;
         async function readPage(offset: number, count?: "exact") {
             const result = await supabase.from("sections").select(sectionColumns, { count })
+                .eq("term_code", ACTIVE_TERM)
                 .order("course_code").order("term_code").order("crn")
                 .range(offset, offset + pageSize - 1);
             if (result.error) throw result.error;
@@ -305,6 +308,7 @@ export class SupabaseDatabase implements IDatabase {
             .select(`
                 sections (${sectionColumns})
             `)
+            .eq("term_code", ACTIVE_TERM)
             .eq("student_id", userId);
 
         if (error) throw error;
@@ -374,6 +378,7 @@ export class SupabaseDatabase implements IDatabase {
         const { data, error } = await supabase
             .from("student_sections")
             .select("student_id, sections!inner ( course_code )")
+            .eq("term_code", ACTIVE_TERM)
             .eq("sections.course_code", courseCode);
         if (error) throw error;
         // A student with a lecture + lab shows up twice, so remove duplicates
