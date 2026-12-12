@@ -113,7 +113,7 @@
 .error { margin-top: 6px; color: #ffabaa; font-size: 13px; }
 
 .calendarScroll { overflow-x: auto; padding-inline: 12px; background: var(--calendar-surface); }
-.calendar { --columns: 88px repeat(5, minmax(0, 1fr)); min-width: 820px; }
+.calendar { --columns: 88px repeat(5, minmax(0, 1fr)); min-width: 640px; }
 .calendarHead, .calendarBody { display: grid; grid-template-columns: var(--columns); }
 .calendarHead {
   height: 40px;

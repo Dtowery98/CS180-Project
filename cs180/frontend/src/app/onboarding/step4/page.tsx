@@ -15,7 +15,7 @@ export default function ConnectionsStep() {
   const { values, setField, save, saving, loading, error } = useConnectionsForm(next);
 
   return (
-    <main className="relative flex h-dvh w-full flex-col overflow-clip bg-background px-4 py-[clamp(8px,2dvh,20px)] sm:px-8">
+    <main className="relative flex min-h-dvh w-full flex-col overflow-x-clip bg-background px-4 py-[clamp(8px,2dvh,20px)] sm:px-8">
       {/* Decorative background (sits behind everything, ignores clicks) */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 overflow-clip">
         {/* Discord: peeking in from the top, centered */}

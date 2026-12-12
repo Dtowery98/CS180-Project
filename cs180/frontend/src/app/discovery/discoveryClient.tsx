@@ -178,7 +178,7 @@ export default function DiscoveryClient({ initialFeed }: { initialFeed: Promise<
         sharedFreeHours: m.sharedFreeHours,
     })), [visibleMatches]);
     return (
-        <div className="flex h-dvh w-full flex-col overflow-hidden bg-background px-4 py-3 sm:px-8 lg:px-[3.25vw] lg:pb-[calc(14*var(--frame-unit))] lg:pt-[calc(11*var(--frame-unit))] lg:[--frame-unit:min(0.069444vw,0.097656dvh)]">
+        <div className="mx-auto flex h-dvh min-h-[42rem] w-full max-w-[120rem] flex-col bg-background px-[clamp(1rem,3vw,4rem)] py-[clamp(6px,1dvh,16px)] md:min-h-[32rem] md:[--frame-unit:min(0.069444vw,0.097656dvh,1.4px)]">
             <Suspense fallback={null}>
                 <InitialFeed feed={initialFeed} onLoad={setInitialFeed} />
             </Suspense>
@@ -186,7 +186,7 @@ export default function DiscoveryClient({ initialFeed }: { initialFeed: Promise<
                 center={<DiscoverySearch filter={filter} count={page.count} view={view} onChange={changeFilter} />}
             />
 
-            <div className="mx-auto mt-3 grid min-h-0 w-full flex-1 grid-rows-[minmax(0,1.2fr)_minmax(0,1fr)] gap-3 lg:mt-[calc(17*var(--frame-unit))] lg:max-w-[calc(1220px+12*var(--frame-unit))] lg:grid-cols-[minmax(0,70fr)_minmax(0,52fr)] lg:grid-rows-[minmax(0,1fr)] lg:gap-[calc(12*var(--frame-unit))]">
+            <div className="mx-auto mt-[clamp(8px,1.5dvh,24px)] grid min-h-0 w-full flex-1 grid-rows-[minmax(0,1.2fr)_minmax(0,1fr)] gap-3 md:max-w-[max(58rem,168dvh)] md:grid-cols-[minmax(0,60fr)_minmax(0,40fr)] md:grid-rows-[minmax(0,1fr)] md:gap-[clamp(1rem,4.5vw,6rem)]">
                 <BannerCalendar
                     cardRef={discoveryCardRef}
                     name={selected?.full_name ?? null}

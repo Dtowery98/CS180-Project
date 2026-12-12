@@ -156,7 +156,7 @@ function CalendarEventLayer({ events }: { events: CalendarEvent[] }) {
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: reduce ? 0 : 0.18 }}
-      className={`pointer-events-none absolute inset-0 grid grid-cols-[80px_repeat(5,1fr)] ${present ? "z-10 [&_[role=group]]:pointer-events-auto" : ""}`}
+      className={`pointer-events-none absolute inset-0 grid grid-cols-(--calendar-columns) ${present ? "z-10 [&_[role=group]]:pointer-events-auto" : ""}`}
     >
       <div aria-hidden="true" />
       {DAYS.map((day) => (
@@ -235,9 +235,9 @@ export default function Calendar({ initialEvents = [], extraEvents = [], fillHei
   }
 
   return (
-    <div className={`w-full rounded-xl p-4 text-white ${fillHeight ? "flex h-full min-h-0 flex-col" : "max-w-5xl bg-calendar-surface"}`}>
+    <div className={`w-full rounded-xl p-4 text-white [--calendar-columns:clamp(4rem,12%,5rem)_repeat(5,minmax(0,1fr))] ${fillHeight ? "flex h-full min-h-0 flex-col" : "max-w-5xl bg-calendar-surface"}`}>
       {/* Header row: "Time" + weekdays (stays fixed while the body scrolls) */}
-      <div className="panel-scrollbar grid shrink-0 grid-cols-[80px_repeat(5,1fr)] overflow-y-hidden border-b border-field-border pb-2">
+      <div className="panel-scrollbar grid shrink-0 grid-cols-(--calendar-columns) overflow-y-hidden border-b border-field-border pb-2">
         <div className="text-sm text-label">Time</div>
         {DAYS.map((d) => (
           <div key={d} className="text-center font-semibold">
@@ -252,7 +252,7 @@ export default function Calendar({ initialEvents = [], extraEvents = [], fillHei
         className={`panel-scrollbar overflow-y-auto overscroll-y-contain ${fillHeight ? "min-h-0 flex-1" : ""}`}
         style={fillHeight ? undefined : { height: VISIBLE_ROWS * ROW_HEIGHT }}
       >
-        <div className="relative grid grid-cols-[80px_repeat(5,1fr)]">
+        <div className="relative grid grid-cols-(--calendar-columns)">
           {/* Column 1: time labels */}
           <div>
             {HOURS.map((h) => (
