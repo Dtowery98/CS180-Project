@@ -12,13 +12,14 @@ import type { DiscoverySelection, DiscoveryView } from "@/app/discovery/feedType
 export type { DiscoverySelection } from "@/app/discovery/feedTypes";
 
 type DiscoverySearchProps = {
+    compact?: boolean;
     filter: DiscoverySelection | null;                   // what's picked (null = nothing)
     count: number | null;
     view: DiscoveryView;
     onChange: (filter: DiscoverySelection | null) => void; // picked something / cleared it
 };
 
-export default function DiscoverySearch({ filter, count, view, onChange }: DiscoverySearchProps) {
+export default function DiscoverySearch({ filter, count, view, onChange, compact }: DiscoverySearchProps) {
     const [query, setQuery] = useState("");
     const [clubs, setClubs] = useState<ClubOption[]>([]);
     const [classResult, setClassResult] = useState<{ query: string; codes: string[] } | null>(null);
@@ -116,7 +117,7 @@ export default function DiscoverySearch({ filter, count, view, onChange }: Disco
     return (
         <div className="relative mx-auto w-full max-w-md">
             {/* Enter picks the first result */}
-            <SearchBar placeholder="Search class, club, or @name" onQueryChange={setQuery} onSearch={pickFirst} />
+            <SearchBar placeholder={compact ? "Search" : "Search class, club, or @name"} onQueryChange={setQuery} onSearch={pickFirst} />
 
             {term && (
                 <div className="absolute inset-x-0 top-full z-40 mt-2 max-h-80 overflow-y-auto rounded-2xl border border-field-border bg-field p-2 text-sm text-white shadow-[0_12px_32px_#000a]">

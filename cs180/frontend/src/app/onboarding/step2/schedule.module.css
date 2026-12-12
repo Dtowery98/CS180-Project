@@ -171,3 +171,12 @@
   .freeTimeGuide { margin-inline-start: 0; }
   .calendar { --columns: 83px repeat(5, minmax(0, 1fr)); }
 }
+
+@media (max-width: 390px) {
+  .freeTimeLabel { gap: 6px; }
+  .freeTimeLabel strong { font-size: clamp(13px, 4vw, 15px); }
+}
+@media (max-width: 359px) {
+  .freeTimeGuide p { font-size: 13px; }
+  .pointer { display: none; }
+}

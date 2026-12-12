@@ -164,7 +164,7 @@ const VIEW_TABS: { value: CircleView; label: string }[] = [
     { value: "friends", label: "Friends" },
 ];
 
-type DiscoveryCircleProps = CircleProps & {
+export type DiscoveryCircleProps = CircleProps & {
     view?: CircleView;
     onViewChange?: (view: CircleView) => void;
     feedVersion?: number;
