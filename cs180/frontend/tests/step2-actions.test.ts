@@ -21,7 +21,7 @@ jest.mock("../src/services/providers", () => ({
 
 function section(crn: string, classType = "Lecture", link: string | null = null): SectionResult {
     return {
-        term_code: "202640",
+        term_code: "202710",
         crn,
         course_code: "CS010",
         section: crn,
@@ -50,13 +50,13 @@ describe("onboarding step 2 actions", () => {
     });
 
     test("adds a section for the current user", async () => {
-        await expect(addSection("202640", "12345")).resolves.toEqual({});
-        expect(mockDb.addSection).toHaveBeenCalledWith("user-1", "202640", "12345");
+        await expect(addSection("202710", "12345")).resolves.toEqual({});
+        expect(mockDb.addSection).toHaveBeenCalledWith("user-1", "202710", "12345");
     });
 
     test("requires login to add a section", async () => {
         mockGetCurrentUser.mockResolvedValue(null);
-        await expect(addSection("202640", "12345")).resolves.toEqual({
+        await expect(addSection("202710", "12345")).resolves.toEqual({
             error: "Please log in to add your sections",
         });
         expect(mockDb.addSection).not.toHaveBeenCalled();
@@ -65,13 +65,13 @@ describe("onboarding step 2 actions", () => {
     test("returns an error if adding a section fails", async () => {
         const errorSpy = jest.spyOn(console, "error").mockImplementation(() => {});
         mockDb.addSection.mockRejectedValue(new Error("failed"));
-        await expect(addSection("202640", "12345")).resolves.toEqual({ error: "Couldn't add section" });
+        await expect(addSection("202710", "12345")).resolves.toEqual({ error: "Couldn't add section" });
         errorSpy.mockRestore();
     });
 
     test("requires login to remove a section", async () => {
         mockGetCurrentUser.mockResolvedValue(null);
-        await expect(removeSection("202640", "12345")).resolves.toEqual({
+        await expect(removeSection("202710", "12345")).resolves.toEqual({
             error: "Please log in to remove your sections",
         });
         expect(mockDb.getMySections).not.toHaveBeenCalled();
@@ -79,20 +79,20 @@ describe("onboarding step 2 actions", () => {
 
     test("returns the CRN without a database write if the section is not saved", async () => {
         mockDb.getMySections.mockResolvedValue([]);
-        await expect(removeSection("202640", "12345")).resolves.toEqual({ removedCrns: ["12345"] });
+        await expect(removeSection("202710", "12345")).resolves.toEqual({ removedCrns: ["12345"] });
         expect(mockDb.removeSections).not.toHaveBeenCalled();
     });
 
     test("removes a saved non-lecture section by itself", async () => {
         mockDb.getMySections.mockResolvedValue([section("12345", "Discussion")]);
-        await expect(removeSection("202640", "12345")).resolves.toEqual({ removedCrns: ["12345"] });
-        expect(mockDb.removeSections).toHaveBeenCalledWith("user-1", "202640", ["12345"]);
+        await expect(removeSection("202710", "12345")).resolves.toEqual({ removedCrns: ["12345"] });
+        expect(mockDb.removeSections).toHaveBeenCalledWith("user-1", "202710", ["12345"]);
     });
 
     test("returns an error if reading or removing sections fails", async () => {
         const errorSpy = jest.spyOn(console, "error").mockImplementation(() => {});
         mockDb.getMySections.mockRejectedValue(new Error("failed"));
-        await expect(removeSection("202640", "12345")).resolves.toEqual({ error: "Couldn't remove section" });
+        await expect(removeSection("202710", "12345")).resolves.toEqual({ error: "Couldn't remove section" });
         errorSpy.mockRestore();
     });
 
@@ -117,11 +117,11 @@ describe("onboarding step 2 actions", () => {
             { ...section("10002", "Discussion", "D1"), term_code: "202650" },
         ]);
 
-        await expect(removeSection("202640", "10001")).resolves.toEqual({
+        await expect(removeSection("202710", "10001")).resolves.toEqual({
             removedCrns: ["10001", "10002", "10003"],
         });
         expect(mockDb.removeSections).toHaveBeenCalledTimes(1);
-        expect(mockDb.removeSections).toHaveBeenCalledWith("user-1", "202640", ["10001", "10002", "10003"]);
+        expect(mockDb.removeSections).toHaveBeenCalledWith("user-1", "202710", ["10001", "10002", "10003"]);
     });
 
     test("keeps a child linked to another saved lecture", async () => {
@@ -130,7 +130,7 @@ describe("onboarding step 2 actions", () => {
             section("10002", "Discussion", "D1"),
             section("10004", "Lecture", "L1"),
         ]);
-        await expect(removeSection("202640", "10001")).resolves.toEqual({ removedCrns: ["10001"] });
+        await expect(removeSection("202710", "10001")).resolves.toEqual({ removedCrns: ["10001"] });
     });
 
     test("removes a child with a missing link when the course has one saved lecture", async () => {
@@ -138,7 +138,7 @@ describe("onboarding step 2 actions", () => {
             section("10001", "Lecture", null),
             section("10002", "Discussion", null),
         ]);
-        await expect(removeSection("202640", "10001")).resolves.toEqual({
+        await expect(removeSection("202710", "10001")).resolves.toEqual({
             removedCrns: ["10001", "10002"],
         });
     });
@@ -148,6 +148,6 @@ describe("onboarding step 2 actions", () => {
             section("10001", "Lecture", "L1"),
             section("10002", "Discussion", "D1"),
         ]);
-        await expect(removeSection("202640", "10002")).resolves.toEqual({ removedCrns: ["10002"] });
+        await expect(removeSection("202710", "10002")).resolves.toEqual({ removedCrns: ["10002"] });
     });
 });

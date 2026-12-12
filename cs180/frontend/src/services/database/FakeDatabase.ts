@@ -96,7 +96,7 @@ export class FakeDatabase implements IDatabase {
 
     private sections: Section[] = [
         {
-            term_code: "202640",
+            term_code: "202710",
             crn: "12345",
             course_code: "CS010",
             section: "001",
@@ -112,7 +112,7 @@ export class FakeDatabase implements IDatabase {
             link_identifier: null
         },
         {
-            term_code: "202640",
+            term_code: "202710",
             crn: "12346",
             course_code: "CS010",
             section: "002",
@@ -128,7 +128,7 @@ export class FakeDatabase implements IDatabase {
             link_identifier: null
         },
         {
-            term_code: "202640",
+            term_code: "202710",
             crn: "23456",
             course_code: "CS111",
             section: "001",
@@ -144,7 +144,7 @@ export class FakeDatabase implements IDatabase {
             link_identifier: null
         },
         {
-            term_code: "202640",
+            term_code: "202710",
             crn: "34567",
             course_code: "CS141",
             section: "001",
@@ -160,7 +160,7 @@ export class FakeDatabase implements IDatabase {
             link_identifier: null
         },
         {
-            term_code: "202640",
+            term_code: "202710",
             crn: "45678",
             course_code: "MATH009A",
             section: "001",
@@ -180,7 +180,7 @@ export class FakeDatabase implements IDatabase {
     private meetings: Meeting[] = [
         {
             id: 1,
-            term_code: "202640",
+            term_code: "202710",
             crn: "12345",
             meeting_number: 1,
             meeting_type: "Lecture",
@@ -194,7 +194,7 @@ export class FakeDatabase implements IDatabase {
         },
         {
             id: 2,
-            term_code: "202640",
+            term_code: "202710",
             crn: "12346",
             meeting_number: 1,
             meeting_type: "Discussion",
@@ -208,7 +208,7 @@ export class FakeDatabase implements IDatabase {
         },
         {
             id: 3,
-            term_code: "202640",
+            term_code: "202710",
             crn: "23456",
             meeting_number: 1,
             meeting_type: "Lecture",
@@ -222,7 +222,7 @@ export class FakeDatabase implements IDatabase {
         },
         {
             id: 4,
-            term_code: "202640",
+            term_code: "202710",
             crn: "34567",
             meeting_number: 1,
             meeting_type: "Lecture",
@@ -236,7 +236,7 @@ export class FakeDatabase implements IDatabase {
         },
         {
             id: 5,
-            term_code: "202640",
+            term_code: "202710",
             crn: "45678",
             meeting_number: 1,
             meeting_type: "Lecture",
@@ -253,17 +253,17 @@ export class FakeDatabase implements IDatabase {
     private studentSections: StudentSection[] = [
         {
             student_id: "user-1",
-            term_code: "202640",
+            term_code: "202710",
             crn: "12345"
         },
         {
             student_id: "user-1",
-            term_code: "202640",
+            term_code: "202710",
             crn: "23456"
         },
         {
             student_id: "user-2",
-            term_code: "202640",
+            term_code: "202710",
             crn: "34567"
         }
     ];

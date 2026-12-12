@@ -1,3 +1,4 @@
+import { ACTIVE_TERM } from "@/utils/term";
 import type { ClubOption, SectionResult } from "@/services/types";
 
 const CATALOG_TTL_MS = 60 * 60 * 1000;
@@ -8,7 +9,7 @@ function catalogLoader<T>(kind: string, prepare: (rows: T[]) => T[] = (rows) => 
     return function load(): Promise<T[]> {
         if (cached && Date.now() < expires) return cached;
         expires = Infinity;
-        cached = fetch(`/api/catalog/${kind}`).then(async (response) => {
+        cached = fetch(`/api/catalog/${kind}${kind === "sections" ? "?term=" + ACTIVE_TERM : ""}`).then(async (response) => {
             if (!response.ok) throw new Error(`Couldn't load ${kind} catalog.`);
             const rows = prepare(await response.json());
             expires = Date.now() + CATALOG_TTL_MS;

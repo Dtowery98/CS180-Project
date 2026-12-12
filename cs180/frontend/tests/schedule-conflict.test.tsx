@@ -23,7 +23,7 @@ function section(
   end_time: string,
 ): SectionResult {
   return {
-    term_code: "202640",
+    term_code: "202710",
     course_code,
     crn,
     section: number,

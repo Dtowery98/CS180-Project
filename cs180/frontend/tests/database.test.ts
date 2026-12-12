@@ -78,38 +78,38 @@ describe("FakeDatabase", () => {
         });
 
         test("adds sections to a student's schedule", async () => {
-            await db.addSection("user-2", "202640", "12345");
+            await db.addSection("user-2", "202710", "12345");
             await expect(db.getMySections("user-2")).resolves.toHaveLength(2);
         });
 
         test("does not add duplicate sections", async () => {
-            await db.addSection("user-1", "202640", "12345");
+            await db.addSection("user-1", "202710", "12345");
             await expect(db.getMySections("user-1")).resolves.toHaveLength(2);
         });
 
         test("keeps schedules isolated by user and rejects unknown CRNs", async () => {
             await expect(db.getMySections("user-1")).resolves.toMatchObject([{ crn: "12345" }, { crn: "23456" }]);
             await expect(db.getMySections("user-2")).resolves.toMatchObject([{ crn: "34567" }]);
-            await expect(db.addSection("user-1", "202640", "99999")).rejects.toThrow("Section does not exist");
+            await expect(db.addSection("user-1", "202710", "99999")).rejects.toThrow("Section does not exist");
         });
 
         test("allows different users to save the same section", async () => {
-            await db.addSection("user-1", "202640", "12345");
-            await db.addSection("user-2", "202640", "12345");
+            await db.addSection("user-1", "202710", "12345");
+            await db.addSection("user-2", "202710", "12345");
             await expect(db.getMySections("user-1")).resolves.toHaveLength(2);
             await expect(db.getMySections("user-2")).resolves.toHaveLength(2);
         });
 
         test("removes one section from a student's schedule", async () => {
-            await db.removeSection("user-1", "202640", "12345");
+            await db.removeSection("user-1", "202710", "12345");
             await expect(db.getMySections("user-1")).resolves.toMatchObject([{ crn: "23456" }]);
         });
 
         test("removes multiple CRNs only for the selected user and term", async () => {
-            await db.removeSections("user-1", "202640", ["12345", "34567"]);
+            await db.removeSections("user-1", "202710", ["12345", "34567"]);
             await expect(db.getMySections("user-1")).resolves.toMatchObject([{ crn: "23456" }]);
             await expect(db.getMySections("user-2")).resolves.toHaveLength(1);
-            await db.removeSections("user-2", "202640", []);
+            await db.removeSections("user-2", "202710", []);
             await expect(db.getMySections("user-2")).resolves.toHaveLength(1);
         });
 
