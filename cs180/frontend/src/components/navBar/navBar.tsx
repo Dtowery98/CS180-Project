@@ -10,10 +10,14 @@ import { Inbox, LogOutIcon, UserIcon } from "lucide-react";
 import { logout } from "@/app/login/actions";
 import Logo from "@/components/logo";
 import SearchBar from "@/components/ui/searchBar";
-import FriendList from "@/components/friendList/friendList";
-import ProfileEditor from "@/components/profilePage/profileEditor";
+import dynamic from "next/dynamic";
 import ProfileAvatar from "@/components/viewerData/profileAvatar";
 import { useViewerData } from "@/components/viewerData/viewerData";
+
+const loadInboxDialog = () => import("@/components/friendList/friendList");
+const loadEditor = () => import("@/components/profilePage/profileEditor");
+const FriendList = dynamic(loadInboxDialog);
+const ProfileEditor = dynamic(loadEditor);
 
 type NavBarProps = {
   name: string;
@@ -50,6 +54,8 @@ function AccountMenu({ name, avatarUrl, onEdit }: Pick<NavBarProps, "name" | "av
       <Menu.Trigger
         ref={trigger}
         aria-label="Open account menu"
+        onPointerEnter={() => { void loadEditor(); }}
+        onFocus={() => { void loadEditor(); }}
         className="grid size-11 cursor-pointer place-items-center rounded-full hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring data-popup-open:bg-white/10"
       >
         <ProfileAvatar url={avatarUrl} className="size-9" />
@@ -125,6 +131,8 @@ export default function NavBar({ name, avatarUrl, discoveryCardRef, onSearch, on
               {/* Your circle: friends, friend requests and their contacts */}
               <button
                 type="button"
+                onPointerEnter={() => { void loadInboxDialog(); }}
+                onFocus={() => { void loadInboxDialog(); }}
                 onClick={() => setInboxOpen(true)}
                 aria-label="Inbox: friends and requests"
                 title="Inbox: friends and requests"

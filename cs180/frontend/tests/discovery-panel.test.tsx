@@ -54,7 +54,7 @@ test("hover prefetch is delayed and shared with selection, and its cache expires
     let finish!: (value: ReturnType<typeof schedule>) => void;
     mockFetch.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
     act(() => result.current.hover(person.id));
-    await act(async () => { await jest.advanceTimersByTimeAsync(149); });
+    await act(async () => { await jest.advanceTimersByTimeAsync(74); });
     expect(mockFetch).not.toHaveBeenCalled();
     await act(async () => { await jest.advanceTimersByTimeAsync(1); });
     rerender({ viewer: "viewer", selected: person });

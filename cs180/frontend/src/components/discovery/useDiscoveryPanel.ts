@@ -7,7 +7,7 @@ import { sectionsToEvents } from "@/utils/schedule";
 const SCHEDULE_TIMEOUT = 9_000;
 const SCHEDULE_TTL = 60_000;
 const CACHE_LIMIT = 20;
-const HOVER_DELAY = 150;
+const HOVER_DELAY = 75;
 
 export const DISCOVERY_BANNER = "/discovery/cover.png";
 export const DISCOVERY_AVATAR = "/Circular-visual-03.svg";

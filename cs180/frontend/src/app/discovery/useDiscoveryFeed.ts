@@ -15,6 +15,31 @@ type NextPage = {
     result: Promise<DiscoveryPage>;
 };
 
+// Warm a single upcoming page without competing with the selected profile.
+function warmPortraits(page: DiscoveryPage, signal: AbortSignal) {
+    const urls = [...new Set(page.cards.map(card => card.avatar_url).filter((url): url is string => !!url))];
+    const active = new Set<HTMLImageElement>();
+    function next() {
+        if (signal.aborted) return;
+        const url = urls.shift();
+        if (!url) return;
+        const image = new Image();
+        active.add(image);
+        image.fetchPriority = "low";
+        image.onload = image.onerror = () => {
+            active.delete(image);
+            next();
+        };
+        image.src = url;
+    }
+    signal.addEventListener("abort", () => {
+        // Visible portraits can reuse in-flight downloads when this page is revealed.
+        for (const image of active) image.onload = image.onerror = null;
+        active.clear();
+    }, { once: true });
+    for (let i = 0; i < 4; i++) next();
+}
+
 function fetchNextPage(viewerId: string, query: DiscoveryQuery, cursor: string): NextPage {
     const controller = new AbortController();
     const params = new URLSearchParams({ view: query.view, cursor });
@@ -149,7 +174,14 @@ export function useDiscoveryFeed(viewerId: string | undefined) {
     }, [load, page.nextCursor, query]);
 
     const prefetchMore = useCallback(() => {
-        if (page.nextCursor) prefetch(query, page.nextCursor);
+        if (!page.nextCursor || nextPage.current) return;
+        const source = prefetch(query, page.nextCursor);
+        if (!source) return;
+        void source.result.then(result => {
+            if (!result.restart && !appending.current && nextPage.current === source) {
+                warmPortraits(result, source.controller.signal);
+            }
+        }).catch(() => undefined);
     }, [page.nextCursor, prefetch, query]);
 
     return {

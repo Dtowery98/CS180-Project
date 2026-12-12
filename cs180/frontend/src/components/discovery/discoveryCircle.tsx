@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, memo, useMemo, useCallback, useEffect, useRef, useState } from "react";
 import NumberFlow from "@number-flow/react";
 import { useReducedMotion } from "motion/react";
 import ChatBubble from "../ui/chatBubble";
@@ -74,7 +74,7 @@ type CirclePatternProps = CircleProps & {
     reducedMotion: boolean;
 };
 
-function CirclePattern({ people, selectedId, onSelect, onHover, reducedMotion }: CirclePatternProps) {
+const CirclePattern = memo(function CirclePattern({ people, selectedId, onSelect, onHover, reducedMotion }: CirclePatternProps) {
     const [hoveredId, setHoveredId] = useState<string | null>(null);
     const [focusedId, setFocusedId] = useState<string | null>(null);
     const [movingPortraits, setMovingPortraits] = useState(0);
@@ -111,18 +111,21 @@ function CirclePattern({ people, selectedId, onSelect, onHover, reducedMotion }:
                         onClick={() => {
                             if (person.id !== selectedId) onSelect(person.id);
                         }}
-                        onPointerEnter={(event) => {
+                        onPointerEnter={() => {
                             setHoveredId(person.id);
-                            if (event.pointerType === "mouse") onHover?.(person.id);
+                            onHover?.(person.id);
                         }}
                         onPointerLeave={() => {
                             setHoveredId(null);
                             onHover?.(null);
                         }}
                         onFocus={(event) => {
-                            if (event.currentTarget.matches(":focus-visible")) setFocusedId(person.id);
+                            if (event.currentTarget.matches(":focus-visible")) {
+                                setFocusedId(person.id);
+                                onHover?.(person.id);
+                            }
                         }}
-                        onBlur={() => setFocusedId(null)}
+                        onBlur={() => { setFocusedId(null); onHover?.(null); }}
                     />
                 );
             })}
@@ -139,7 +142,15 @@ function CirclePattern({ people, selectedId, onSelect, onHover, reducedMotion }:
             )}
         </div>
     );
-}
+}, (prev, next) =>
+    prev.selectedId === next.selectedId && prev.reducedMotion === next.reducedMotion &&
+    prev.onSelect === next.onSelect && prev.onHover === next.onHover &&
+    prev.people.length === next.people.length && prev.people.every((p, i) => {
+        const other = next.people[i];
+        return p.id === other.id && p.name === other.name && p.avatarUrl === other.avatarUrl &&
+            p.sharedCourses === other.sharedCourses && p.sharedFreeHours === other.sharedFreeHours;
+    })
+);
 
 type ReusedPortrait = { id: string; image: string };
 
@@ -165,8 +176,8 @@ export default function DiscoveryCircle({
     people, selectedId, onSelect, onHover, view = "forYou", onViewChange, feedVersion = 0, loading = false, onRevealMore, onPrefetchMore, onFriendsLoadRetry,
 }: DiscoveryCircleProps) {
     const reducedMotion = Boolean(useReducedMotion());
-    const peopleById = new Map(people.map((person) => [person.id, person]));
-    const uniquePeople = [...peopleById.values()];
+    const peopleById = useMemo(() => new Map(people.map((person) => [person.id, person])), [people]);
+    const uniquePeople = useMemo(() => [...peopleById.values()], [peopleById]);
     const activeIndex = Math.max(0, uniquePeople.findIndex((person) => person.id === selectedId));
     const activeId = uniquePeople[activeIndex]?.id ?? null;
     const scrollRef = useRef<HTMLDivElement>(null);
@@ -193,7 +204,7 @@ export default function DiscoveryCircle({
             watching = false;
             observer.disconnect();
             onRevealMore();
-        }, { root: scroller, rootMargin: "0px 0px 200px 0px" });
+        }, { root: scroller, rootMargin: "0px 0px 600px 0px" });
         observer.observe(marker);
         return () => {
             watching = false;
@@ -212,7 +223,7 @@ export default function DiscoveryCircle({
             watching = false;
             observer.disconnect();
             onPrefetchMore();
-        }, { root: scroller, rootMargin: "0px 0px 600px 0px" });
+        }, { root: scroller, rootMargin: "0px 0px 1500px 0px" });
         observer.observe(marker);
         return () => {
             watching = false;
@@ -282,6 +293,10 @@ export default function DiscoveryCircle({
     const selectedOffset = selectedCopyId !== null && selectedCopyId === activeId && repeatedIds.has(selectedCopyId)
         ? finalOffset
         : Math.floor(activeIndex / groupSize) * groupSize;
+    const selectOriginal = useCallback((id: string) => {
+        setSelectedCopyId(null);
+        onSelect(id);
+    }, [onSelect]);
     const groups = [];
     for (let offset = 0; offset < uniquePeople.length; offset += groupSize) {
         const isFinalGroup = offset === finalOffset;
@@ -292,7 +307,7 @@ export default function DiscoveryCircle({
                 key={offset}
                 people={groupPeople}
                 selectedId={offset === selectedOffset ? activeId : null}
-                onSelect={(id) => {
+                onSelect={!repeatedIds.size ? selectOriginal : (id) => {
                     setSelectedCopyId(isFinalGroup && repeatedIds.has(id) ? id : null);
                     if (id !== activeId) onSelect(id);
                 }}
