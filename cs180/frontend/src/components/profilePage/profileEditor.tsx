@@ -46,6 +46,10 @@ export default function ProfileEditor({ viewer, name, discoveryCardRef, onSaveNa
   const schedule = useSavedSchedule();
   const events = sectionsToEvents(schedule.savedSections ?? []);
   const saving = pictures.saving || schedule.saving || panelSaving;
+  const editingClasses = panel === "classes";
+  const dialogLayout = editingClasses
+    ? "inset-0 m-0 h-dvh w-full max-w-none overflow-y-auto overscroll-contain bg-background panel-scrollbar"
+    : `max-w-[calc(100%-2rem)] overflow-visible bg-transparent ${panel === "profile" ? "inset-x-0 bottom-0 top-auto mx-auto my-0 w-[var(--profile-card-width,700px)]" : "inset-0 m-auto w-[876px]"}`;
 
   useLayoutEffect(() => {
     const source = discoveryCardRef?.current;
@@ -110,14 +114,14 @@ export default function ProfileEditor({ viewer, name, discoveryCardRef, onSaveNa
       onClick={(event) => {
         if (event.target === event.currentTarget) dismiss();
       }}
-      className={`fixed max-h-none max-w-[calc(100%-2rem)] overflow-visible bg-transparent text-foreground backdrop:bg-black/70 ${panel === "profile" ? "inset-x-0 bottom-0 top-auto mx-auto my-0 w-[var(--profile-card-width,700px)]" : "inset-0 m-auto w-[876px]"}`}
+      className={`fixed max-h-none text-foreground backdrop:bg-black/70 ${dialogLayout}`}
     >
       <div
         ref={activePanel}
-        className={panel === "profile" ? undefined : `max-h-[calc(100dvh-2rem)] rounded-3xl bg-background sm:rounded-[36px] ${panel === "classes" ? "flex flex-col" : "panel-scrollbar overflow-y-auto overscroll-y-contain"}`}
+        className={panel === "clubs" || panel === "connections" ? "panel-scrollbar max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-y-contain rounded-3xl bg-background sm:rounded-[36px]" : undefined}
       >
         {(panel === "clubs" || panel === "classes") && (
-          <header className="flex shrink-0 items-center justify-between gap-3 px-4 pb-3 pt-4 sm:px-6 sm:pt-5">
+          <header className={`flex items-center justify-between gap-3 px-4 pb-3 pt-4 ${editingClasses ? "sm:px-10 sm:pt-6" : "sm:px-6 sm:pt-5"}`}>
             <h2 className="text-xl font-semibold sm:text-2xl">{titles[panel]}</h2>
             <button type="button" onClick={dismiss} disabled={saving} className={action}>
               {panel === initialPanel ? "Done" : "Back to profile"}
@@ -193,9 +197,9 @@ export default function ProfileEditor({ viewer, name, discoveryCardRef, onSaveNa
             <EditProfileClubs onSaved={() => setPanel("profile")} onSavingChange={setPanelSaving} />
           </section>
         )}
-        {panel === "classes" && (
-          <section className="flex min-h-0 flex-col gap-3 px-4 pb-4 sm:px-6 sm:pb-5">
-            <div className="shrink-0">
+        {editingClasses && (
+          <section>
+            <div className="max-w-[532px] px-4 pb-4 sm:px-10">
               {schedule.savedSections ? (
                 <ClassSearch
                   saved={schedule.savedSections}
@@ -210,9 +214,7 @@ export default function ProfileEditor({ viewer, name, discoveryCardRef, onSaveNa
               ) : <p role="status">Loading classes…</p>}
               {schedule.error && <p role="alert" className="text-sm text-red-400">{schedule.error}</p>}
             </div>
-            <div className="h-[min(56dvh,520px)] min-h-0 overflow-hidden rounded-2xl bg-calendar-surface [color-scheme:dark]">
-              <Calendar fillHeight extraEvents={events} />
-            </div>
+            <Calendar scheduleMode extraEvents={events} />
           </section>
         )}
         {panel === "connections" && (
