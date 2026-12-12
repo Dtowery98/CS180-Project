@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import Image from "next/image";
 import Lenis from "lenis";
 import styles from "@/app/onboarding/step2/schedule.module.css";
@@ -99,33 +99,56 @@ function layoutDayEvents(events: CalendarEvent[], day: Day, rowHeight: number, i
   });
 }
 
-function CalendarEventBlock({ event, position, top, height, compact }: {
+function CalendarEventBlock({ event, position, top, height, mobile }: {
   event: CalendarEvent;
-  compact?: boolean;
+  mobile?: boolean;
   position: CSSProperties;
   top: number;
   height: number;
 }) {
   const time = formatRange(event.start, event.end);
+  const [tip, setTip] = useState<"hover" | "tap" | null>(null);
+  const [dialog, setDialog] = useState<HTMLDialogElement | null>(null);
+  const findDialog = useCallback((element: HTMLDivElement | null) => {
+    if (element) setDialog(element.closest("dialog"));
+  }, []);
+  useEffect(() => {
+    if (tip !== "tap") return;
+    const close = () => setTip(null);
+    document.addEventListener("pointerdown", close, true);
+    document.addEventListener("scroll", close, true);
+    return () => {
+      document.removeEventListener("pointerdown", close, true);
+      document.removeEventListener("scroll", close, true);
+    };
+  }, [tip]);
 
   return (
-    <Tooltip>
+    <Tooltip open={mobile ? tip !== null : undefined} onOpenChange={mobile ? (open, details) => {
+      // Touch browsers can send a synthetic hover exit immediately after a tap.
+      if (tip !== "tap" || details.reason === "escape-key") setTip(open ? "hover" : null);
+    } : undefined}>
       <TooltipTrigger
-        render={<div tabIndex={0} role="group" aria-label={event.title} />}
+        render={<div ref={mobile ? findDialog : undefined} tabIndex={0} role="group" aria-label={event.title} />}
+        closeOnClick={!mobile}
+        onClick={mobile ? e => {
+          if (!(e.target as Element).closest("button")) setTip("tap");
+        } : undefined}
+        onBlur={mobile ? () => setTip(null) : undefined}
         className={`${styles.classBlock} ${event.color}`}
         style={{ ...position, top, height }}
       >
-        <strong className={event.onRemove ? styles.removableTitle : undefined}>{compact ? event.courseCode ?? event.title : event.title}</strong>
+        <strong className={event.onRemove ? styles.removableTitle : undefined}>{mobile ? event.courseCode ?? event.title : event.title}</strong>
         {/* The block has 1px of top padding, a 15px title and 13px detail rows. */}
-        {height >= 29 && <div>{time}</div>}
-        {height >= 42 && event.location && <div>{event.location}</div>}
+        {height >= 29 && <div>{mobile ? time.replace("–", "–\u200b") : time}</div>}
+        {!mobile && height >= 42 && event.location && <div>{event.location}</div>}
         {event.onRemove && (
           <button type="button" className={styles.removeClass} aria-label={`Remove ${event.title}`} onClick={event.onRemove}>
             <Image src={`${assets}/class-close.svg`} alt="" width={13} height={13} />
           </button>
         )}
       </TooltipTrigger>
-      <TooltipContent className="block wrap-anywhere">
+      <TooltipContent className="block wrap-anywhere" portalContainer={dialog}>
         <div className="font-semibold">{event.title}</div>
         <div>{time}</div>
         {event.location && <div>{event.location}</div>}
@@ -134,13 +157,14 @@ function CalendarEventBlock({ event, position, top, height, compact }: {
   );
 }
 
-export function renderDayEvents(events: CalendarEvent[], day: Day, rowHeight = ROW_HEIGHT, compact = false) {
+export function renderDayEvents(events: CalendarEvent[], day: Day, mobile?: { rowHeight: number; compact: boolean }) {
+  const { rowHeight = ROW_HEIGHT, compact = false } = mobile ?? {};
   const inset = compact ? 2 : 4;
   return layoutDayEvents(events, day, rowHeight, inset).map(({ event, position }) => (
     <CalendarEventBlock
       key={event.id}
       event={event}
-      compact={compact}
+      mobile={Boolean(mobile)}
       position={position}
       top={(event.start - firstHour) * rowHeight + 2}
       height={Math.max(MIN_EVENT_HEIGHT, (event.end - event.start) * rowHeight - 4)}
