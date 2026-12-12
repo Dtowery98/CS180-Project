@@ -16,6 +16,7 @@ import { useDiscoveryFeed } from "./useDiscoveryFeed";
 
 const loadClubs = () => import("@/components/discovery/clubsModal");
 const ClubsModal = dynamic(loadClubs);
+const ProfileEditor = dynamic(() => import("@/components/profilePage/profileEditor"));
 const emptyEvents: NonNullable<ReturnType<typeof useDiscoveryPanel>["events"]> = [];
 
 function InitialFeed({ feed, onLoad }: { feed: Promise<DiscoveryPage | null>; onLoad: (page: DiscoveryPage | null) => void }) {
@@ -30,6 +31,7 @@ export default function DiscoveryClient({ initialFeed }: { initialFeed: Promise<
     const { query: { view, filter }, page, loading, loadingMore, failed: feedError, changeQuery, revealMore, prefetchMore, setInitialFeed, retry: retryFeed } = useDiscoveryFeed(viewerId);
     const [preferredId, setPreferredId] = useState<string | null>(null);
     const [feedVersion, setFeedVersion] = useState(0);
+    const [classEditorFor, setClassEditorFor] = useState<string | null>(null);
 
     function resetVisibleMatches() {
         setClubsOpenFor(null);
@@ -192,9 +194,7 @@ export default function DiscoveryClient({ initialFeed }: { initialFeed: Promise<
                     name={selected?.full_name ?? null}
                     avatarUrl={selected ? selected.avatar_url ?? DISCOVERY_AVATAR : undefined}
                     bannerUrl={selected?.banner_url}
-                    loading={loading || feedError === "page"}
                     busy={pending}
-                    hasSelection={Boolean(selectedId)}
                     imageScope={JSON.stringify([viewerId, feedVersion])}
                     events={events ?? emptyEvents}
                     eventLayerKey={events ? selectedId : null}
@@ -214,11 +214,24 @@ export default function DiscoveryClient({ initialFeed }: { initialFeed: Promise<
                     onViewChange={changeView}
                     feedVersion={feedVersion}
                     loading={loading || feedError === "page"}
+                    filtered={Boolean(filter)}
+                    onAddClasses={viewerId ? () => setClassEditorFor(viewerId) : undefined}
                     onRevealMore={viewerId && page.nextCursor && !feedError ? revealMore : undefined}
                     onPrefetchMore={viewerId && page.nextCursor && !feedError ? prefetchMore : undefined}
                 />
             </div>
 
+            {viewer && classEditorFor === viewer.id && (
+                <ProfileEditor
+                    viewer={viewer}
+                    name={viewer.name}
+                    initialPanel="classes"
+                    onClose={() => {
+                        setClassEditorFor(null);
+                        retryFeed();
+                    }}
+                />
+            )}
             {clubsOpen && <ClubsModal
                 open
                 onClose={() => setClubsOpenFor(null)}

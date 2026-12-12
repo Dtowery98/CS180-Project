@@ -3,6 +3,8 @@
 import { Fragment, memo, useMemo, useCallback, useEffect, useRef, useState } from "react";
 import NumberFlow from "@number-flow/react";
 import { useReducedMotion } from "motion/react";
+import Image from "next/image";
+import Button from "../ui/button";
 import ChatBubble from "../ui/chatBubble";
 import DiscoveryPortrait, { createPortraitMotion, type PortraitSpot } from "./discoveryPortrait";
 
@@ -170,10 +172,12 @@ type DiscoveryCircleProps = CircleProps & {
     onRevealMore?: () => void;
     onPrefetchMore?: () => void;
     onFriendsLoadRetry?: () => void;
+    onAddClasses?: () => void;
+    filtered?: boolean;
 };
 
 export default function DiscoveryCircle({
-    people, selectedId, onSelect, onHover, view = "forYou", onViewChange, feedVersion = 0, loading = false, onRevealMore, onPrefetchMore, onFriendsLoadRetry,
+    people, selectedId, onSelect, onHover, view = "forYou", onViewChange, feedVersion = 0, loading = false, onRevealMore, onPrefetchMore, onFriendsLoadRetry, onAddClasses, filtered = false,
 }: DiscoveryCircleProps) {
     const reducedMotion = Boolean(useReducedMotion());
     const peopleById = useMemo(() => new Map(people.map((person) => [person.id, person])), [people]);
@@ -187,6 +191,7 @@ export default function DiscoveryCircle({
     const [selectedCopyId, setSelectedCopyId] = useState<string | null>(null);
     const feed = `${view}:${feedVersion}`;
     const hasMore = onRevealMore !== undefined;
+    const showEmpty = !loading && !hasMore && !onFriendsLoadRetry && uniquePeople.length === 0;
     const groupSize = circleSpots.length;
     const groupCount = Math.ceil(uniquePeople.length / groupSize);
     const finalGroupSize = uniquePeople.length % groupSize;
@@ -351,25 +356,33 @@ export default function DiscoveryCircle({
                                 <button type="button" onClick={onFriendsLoadRetry} className="underline">Retry</button>
                             </div>
                         )}
-                        {view === "friends" && !loading && uniquePeople.length === 0 && (
-                            <p className="absolute inset-0 flex items-center justify-center px-[10cqw] text-center text-[clamp(13px,4.5cqw,20px)] text-label">
-                                No friends yet. Add people from For You!
-                            </p>
+                        {showEmpty && (
+                            <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 px-[10cqw] text-center">
+                                <Image src="/onboarding/schedule/brand-symbol.svg" alt="" width={30} height={33} className="h-auto w-[clamp(26px,11cqw,52px)] opacity-25" />
+                                <p className="text-balance text-[clamp(13px,4.5cqw,20px)] text-label">
+                                    {filtered ? "No people match this search." : view === "friends"
+                                        ? "No friends yet. Add people from For You!"
+                                        : "Add your classes to see people in For You."}
+                                </p>
+                                {view === "forYou" && !filtered && onAddClasses && (
+                                    <Button text="Add classes" onClick={onAddClasses} className="min-h-10 rounded-full bg-control-light px-5 text-sm font-semibold text-control-ink hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-foreground" />
+                                )}
+                            </div>
                         )}
                         <div
                             key={feed}
                             ref={scrollRef}
                             role="region"
                             aria-label="Your Circle portraits"
-                            tabIndex={0}
+                            tabIndex={uniquePeople.length > 0 ? 0 : -1}
                             className="panel-scrollbar absolute inset-0 right-1 overflow-x-hidden overflow-y-auto overscroll-y-contain pb-[18cqw] [&>div+div]:-mt-[8cqw]"
                         >
                             {groups}
                             {hasMore && <span ref={revealRef} aria-hidden="true" className="block h-px" />}
                         </div>
-                        <p className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex h-[18cqw] items-end justify-center bg-linear-to-b from-transparent via-background/85 to-background pb-[3cqw] text-center text-[clamp(13px,4.5cqw,22px)] leading-tight text-label">
+                        {uniquePeople.length > 0 && <p className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex h-[18cqw] items-end justify-center bg-linear-to-b from-transparent via-background/85 to-background pb-[3cqw] text-center text-[clamp(13px,4.5cqw,22px)] leading-tight text-label">
                             click to view schedule
-                        </p>
+                        </p>}
                     </div>
                 </div>
             </div>
