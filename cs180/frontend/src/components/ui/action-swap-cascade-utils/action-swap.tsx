@@ -40,6 +40,7 @@ export interface ActionSwapButtonProps extends Omit<
 
 export interface ActionSwapTextProps {
   value: string;
+  animateOnMount?: boolean;
   children: ReactNode;
   animation?: ActionSwapAnimation;
   className?: string;
@@ -159,6 +160,7 @@ const SIZE_CLASS: Record<ActionSwapButtonSize, string> = {
 
 export function ActionSwapText({
   value,
+  animateOnMount = false,
   children,
   animation = "blur",
   className,
@@ -225,7 +227,7 @@ export function ActionSwapText({
           </AnimatePresence>
         </>
       ) : (
-        <AnimatePresence initial={false}>
+        <AnimatePresence initial={animateOnMount}>
           <motion.span
             key={`${animation}-${value}`}
             variants={TEXT_VARIANTS[coreAnimation]}

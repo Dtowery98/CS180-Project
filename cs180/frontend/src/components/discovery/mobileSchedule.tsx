@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useRef, useState, type TouchEvent } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { animate, motion, useMotionValue, useReducedMotion, useTransform } from "motion/react";
 import { DAYS, firstHour, renderDayEvents, type CalendarEvent } from "../ui/calendar";
 import styles from "./mobileDiscovery.module.css";
 
@@ -31,32 +32,54 @@ export default function MobileSchedule({ events }: { events: CalendarEvent[] }) 
     const [{ start, count }, setRange] = useState({ start: week.today >= 5 ? 0 : Math.min(3, week.today), count: 2 });
     const body = useRef<HTMLDivElement>(null);
     const columns = useRef<HTMLDivElement>(null);
-    const swipe = useRef<{ x: number; y: number } | null>(null);
+    const reduced = useReducedMotion();
+    // Both strips use the same percentage so resizing never separates dates from classes.
+    const offset = useMotionValue(-100 * start / count);
+    const x = useTransform(offset, value => value + "%");
+    const swipe = useRef<{ x: number; y: number; from?: number } | null>(null);
     const pinch = useRef<{ span: number; focus: number; start: number; count: number } | null>(null);
 
     useLayoutEffect(() => {
         if (body.current) body.current.scrollTop = (9 - firstHour) * row;
-    }, []);
+        return () => offset.stop();
+    }, [offset]);
 
     function move(delta: number) {
-        setRange({ start: clamp(start + delta, 0, DAYS.length - count), count });
+        const next = clamp(start + delta, 0, DAYS.length - count);
+        const target = -100 * next / count;
+        if (reduced) offset.jump(target);
+        else animate(offset, target, { type: "spring", stiffness: 340, damping: 37 });
+        setRange({ start: next, count });
     }
 
     function begin(e: TouchEvent) {
         const a = e.touches[0], b = e.touches[1];
         swipe.current = b ? null : { x: a.clientX, y: a.clientY };
         if (!b || !columns.current) return;
+        offset.jump(-100 * start / count);
         const { left, width } = columns.current.getBoundingClientRect();
         const focus = clamp(((a.clientX + b.clientX) / 2 - left) / width, 0, 1);
         pinch.current = { span: distance(e), focus, start, count };
     }
 
-    function zoom(e: TouchEvent) {
+    function panOrZoom(e: TouchEvent) {
+        const origin = swipe.current;
+        if (origin && columns.current && !reduced) {
+            const dx = e.touches[0].clientX - origin.x;
+            const dy = e.touches[0].clientY - origin.y;
+            if (Math.abs(dx) <= Math.max(5, Math.abs(dy) * 1.3)) return;
+            const step = 100 / count;
+            origin.from ??= offset.get();
+            const drag = clamp(dx * 100 / columns.current.clientWidth, -step, step);
+            offset.jump(clamp(origin.from + drag, -(DAYS.length - count) * step, 0));
+            return;
+        }
         const p = pinch.current;
         if (!p || e.touches.length !== 2) return;
         const next = clamp(Math.round(p.count * p.span / Math.max(1, distance(e))), 2, DAYS.length);
-        const first = Math.round(p.start + p.focus * (p.count - next));
-        setRange({ start: clamp(first, 0, DAYS.length - next), count: next });
+        const first = clamp(Math.round(p.start + p.focus * (p.count - next)), 0, DAYS.length - next);
+        offset.jump(-100 * first / next);
+        if (count !== next || start !== first) setRange({ start: first, count: next });
     }
 
     function end(e: TouchEvent) {
@@ -66,18 +89,23 @@ export default function MobileSchedule({ events }: { events: CalendarEvent[] }) 
         const dx = e.changedTouches[0].clientX - origin.x;
         const dy = e.changedTouches[0].clientY - origin.y;
         if (Math.abs(dx) > Math.max(32, Math.abs(dy) * 1.3)) move(dx < 0 ? 1 : -1);
+        else if (origin.from !== undefined) move(0);
     }
 
-    const days = DAYS.slice(start, start + count);
+    const visible = (index: number) => index >= start && index < start + count;
+    const basis = 100 / count + "%";
     return (
-        <div className={styles.schedule} onTouchStart={begin} onTouchMove={zoom} onTouchEnd={end}
-            onTouchCancel={() => { swipe.current = pinch.current = null; }}>
-            <div className={styles.heading}>
+        <div className={styles.schedule} onTouchStart={begin} onTouchMove={panOrZoom} onTouchEnd={end}
+            onTouchCancel={() => { swipe.current = pinch.current = null; move(0); }}>
+            <div className={styles.heading} data-count={count}>
                 <small>{week.label}</small>
-                <div ref={columns} className={styles.days} aria-live="polite">
-                    {days.map((day, i) => <div key={day} aria-current={start + i === week.today ? "date" : undefined}>
-                        {count > 3 ? day[0] : day} <span>{week.dates[start + i]}</span>
-                    </div>)}
+                <div className={styles.window}>
+                    <motion.div ref={columns} className={styles.days} aria-live="polite" style={{ x }}>
+                        {DAYS.map((day, i) => <div key={day} style={{ flexBasis: basis }} aria-hidden={!visible(i)}
+                            aria-current={i === week.today ? "date" : undefined}>
+                            {count > 3 ? day[0] : day} <span>{week.dates[i]}</span>
+                        </div>)}
+                    </motion.div>
                 </div>
                 {count < DAYS.length && <>
                     <button aria-label="Previous day" disabled={!start} onClick={() => move(-1)}><ChevronLeft size={18} /></button>
@@ -89,9 +117,13 @@ export default function MobileSchedule({ events }: { events: CalendarEvent[] }) 
                     <div className={styles.times}>
                         {hours.map(h => <div key={h} style={{ height: row }}>{h % 12 || 12} {h < 12 ? "AM" : "PM"}</div>)}
                     </div>
-                    {days.map(day => <div key={day} className={styles.column}>
-                        {renderDayEvents(events, day, row, count > 3)}
-                    </div>)}
+                    <div className={styles.window}>
+                        <motion.div className={styles.strip} style={{ x }}>
+                            {DAYS.map((day, i) => <div key={day} inert={!visible(i)} style={{ flexBasis: basis }} className={styles.column}>
+                                {renderDayEvents(events, day, { rowHeight: row, compact: count > 3 })}
+                            </div>)}
+                        </motion.div>
+                    </div>
                 </div>
             </div>
         </div>

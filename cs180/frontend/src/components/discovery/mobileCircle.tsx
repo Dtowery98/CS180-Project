@@ -1,28 +1,73 @@
 "use client";
 
 import { useEffect, useRef, useState, type PointerEvent } from "react";
-import { animate, AnimatePresence, motion, useMotionValue, useMotionValueEvent, useReducedMotion } from "motion/react";
+import { animate, AnimatePresence, motion, useMotionValue, useMotionValueEvent, useReducedMotion, useTransform, type MotionValue } from "motion/react";
 import { UsersRound, X } from "lucide-react";
 import NumberFlow from "@number-flow/react";
 import ChatBubble from "../ui/chatBubble";
-import type { DiscoveryCircleProps } from "./discoveryCircle";
+import { ActionSwapText } from "../ui/action-swap-cascade-utils/action-swap";
+import type { CirclePerson, DiscoveryCircleProps } from "./discoveryCircle";
 import styles from "./mobileDiscovery.module.css";
 
 type Drag = { id: number; x: number; origin: number; step: number; moved: boolean };
+
+// Motion updates the transforms directly. React only changes the portrait window
+// when a different person is closest to the selection ring.
+function Portrait({ position, index, person, ...props }: {
+    position: MotionValue<number>;
+    index: number;
+    person: CirclePerson;
+    "aria-pressed": boolean;
+    tabIndex: number;
+    onClick: React.MouseEventHandler<HTMLButtonElement>;
+}) {
+    const transform = useTransform(position, offset => {
+        const t = index - offset;
+        const rise = Math.max(0, t * (3 - t) / 2);
+        const scale = 1 + 0.15 * Math.max(0, 1 - Math.abs(t));
+        return `translate3d(${t * 132}%, ${-rise * 59}%, 0) scale(${scale})`;
+    });
+    return <motion.button aria-label={person.name} style={{ transform }} {...props}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img draggable={false} alt="" src={person.avatarUrl || `/Circular-visual-0${index % 6 + 1}.svg`} />
+    </motion.button>;
+}
+
+function SharedTime({ person }: { person: CirclePerson }) {
+    const reduced = useReducedMotion();
+    const [ready, setReady] = useState(false);
+    useEffect(() => {
+        const frame = requestAnimationFrame(() => setReady(true));
+        return () => cancelAnimationFrame(frame);
+    }, []);
+    const courses = person.sharedCourses.slice(0, 2).join(" + ");
+    return <ChatBubble className="w-full">
+        {courses && <p className="truncate text-[0.875em]">
+            <ActionSwapText animation="roll" animateOnMount value={courses}>{courses} together :)</ActionSwapText>
+        </p>}
+        <p className="whitespace-nowrap">
+            <NumberFlow className="font-semibold tabular-nums" value={ready || reduced ? person.sharedFreeHours : 0} />{" "}
+            <ActionSwapText animation="roll" animateOnMount value={person.id}>
+                {person.sharedFreeHours === 1 ? "shared free hour" : "shared free hours"}
+            </ActionSwapText>
+        </p>
+    </ChatBubble>;
+}
 
 function Arc({ people, selectedId, onSelect, onHover, onRevealMore, onPrefetchMore }: DiscoveryCircleProps) {
     const active = Math.max(0, people.findIndex(person => person.id === selectedId));
     const selected = people[active];
     const reduced = useReducedMotion();
     const position = useMotionValue(active);
-    const [offset, setOffset] = useState(active);
+    const [nearest, setNearest] = useState(active);
     const [replay, setReplay] = useState(0);
     const [bubble, setBubble] = useState(true);
     const drag = useRef<Drag | null>(null);
     const ignoreClick = useRef(false);
-    const nearest = Math.round(offset);
-
-    useMotionValueEvent(position, "change", setOffset);
+    useMotionValueEvent(position, "change", value => {
+        const next = Math.round(value);
+        if (next !== nearest) setNearest(next);
+    });
     useEffect(() => () => position.stop(), [position]);
     useEffect(() => {
         if (nearest !== active) onHover?.(people[nearest]?.id ?? null);
@@ -57,7 +102,11 @@ function Arc({ people, selectedId, onSelect, onHover, onRevealMore, onPrefetchMo
             position.jump(index);
             settle();
         } else {
-            animate(position, index, { type: "spring", stiffness: 420, damping: 36, restDelta: 0.005, onComplete: settle });
+            animate(position, index, {
+                type: "spring", stiffness: 290, damping: 32,
+                velocity: Math.max(-9, Math.min(9, position.getVelocity())),
+                restDelta: 0.01, restSpeed: 0.15, onComplete: settle,
+            });
         }
     }
 
@@ -88,11 +137,11 @@ function Arc({ people, selectedId, onSelect, onHover, onRevealMore, onPrefetchMo
         drag.current = null;
         ignoreClick.current = d.moved;
         if (!d.moved && e.type !== "pointercancel" && (e.target as Element).closest("button")) return;
-        const momentum = e.type === "pointercancel" ? 0 : Math.max(-2, Math.min(2, position.getVelocity() * 0.13));
+        const momentum = e.type === "pointercancel" ? 0 : Math.max(-2, Math.min(2, position.getVelocity() * 0.16));
         snap(position.get() + momentum);
     }
 
-    const first = Math.max(0, Math.floor(offset) - 1);
+    const first = Math.max(0, nearest - 2);
     return <>
         <div className={styles.track} role="region" aria-label="Your Circle portraits"
             onPointerDown={down} onPointerMove={move} onPointerUp={release} onPointerCancel={release}
@@ -102,19 +151,11 @@ function Arc({ people, selectedId, onSelect, onHover, onRevealMore, onPrefetchMo
                     snap(nearest + (e.key === "ArrowRight" ? 1 : -1));
                 }
             }}>
-            {people.slice(first, first + 7).map((person, i) => {
+            {people.slice(first, first + 9).map((person, i) => {
                 const index = first + i;
-                const t = index - offset;
-                // A parabola through the two low ends and the two raised middle slots.
-                const rise = Math.max(0, t * (3 - t) / 2);
-                const scale = 1 + 0.15 * Math.max(0, 1 - Math.abs(t));
-                return <button key={person.id} aria-label={person.name} aria-pressed={index === active}
+                return <Portrait key={person.id} person={person} index={index} position={position} aria-pressed={index === active}
                     tabIndex={index < nearest || index > nearest + 3 ? -1 : 0}
-                    style={{ transform: `translate3d(${t * 132}%, ${-rise * 59}%, 0) scale(${scale})` }}
-                    onClick={e => { if (!ignoreClick.current || !e.detail) snap(index); }}>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img draggable={false} alt="" src={person.avatarUrl || `/Circular-visual-0${index % 6 + 1}.svg`} />
-                </button>;
+                    onClick={e => { if (!ignoreClick.current || !e.detail) snap(index); }} />;
             })}
             <motion.div key={replay} className={styles.ring} aria-hidden
                 initial={false} animate={{ scale: reduced ? 1 : [1, 1.055, 1] }} transition={{ duration: 0.25 }} />
@@ -124,11 +165,7 @@ function Arc({ people, selectedId, onSelect, onHover, onRevealMore, onPrefetchMo
                 initial={{ opacity: 0, y: reduced ? 0 : 8 }} animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0 }} transition={reduced ? { duration: 0 } :
                     { opacity: { duration: 0.14 }, y: { type: "spring", stiffness: 440, damping: 24 } }}>
-                <ChatBubble className="w-full">
-                    {selected.sharedCourses.length > 0 && <p className="truncate text-[0.875em]">{selected.sharedCourses.slice(0, 2).join(" + ")} together :)</p>}
-                    <p className="whitespace-nowrap"><NumberFlow value={selected.sharedFreeHours} />
-                        {selected.sharedFreeHours === 1 ? " shared free hour" : " shared free hours"}</p>
-                </ChatBubble>
+                <SharedTime person={selected} />
             </motion.div>}
         </AnimatePresence>
     </>;
@@ -153,9 +190,10 @@ export default function MobileCircle(props: DiscoveryCircleProps) {
                 <Arc key={feedVersion} {...props} />
             </motion.div>}
         </AnimatePresence>
-        <button className={styles.toggle} aria-label={open ? "Hide profiles" : "Show profiles"}
+        <motion.button layout={reduced ? false : "position"} transition={{ type: "spring", stiffness: 360, damping: 34 }}
+            className={styles.toggle} aria-label={open ? "Hide profiles" : "Show profiles"}
             aria-expanded={open} onClick={() => setOpen(!open)}>
             {open ? <X size={18} strokeWidth={3} /> : <UsersRound size={19} />}
-        </button>
+        </motion.button>
     </div>;
 }
