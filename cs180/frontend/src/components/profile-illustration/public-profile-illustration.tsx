@@ -101,7 +101,7 @@ export function PublicProfileIllustration(props: ProfileIllustrationProps | { lo
     );
 
     if (loop) {
-        return <div className="mx-auto flex aspect-square w-full max-w-[350px] items-center">{illustration}</div>;
+        return <div className="mx-auto flex aspect-square w-full max-w-[min(350px,46dvh)] items-center">{illustration}</div>;
     }
 
     return illustration;

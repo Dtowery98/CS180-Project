@@ -6,8 +6,19 @@ export async function proxy(request: NextRequest) {
   // start with a "let the request continue" response
   let response = NextResponse.next({ request });
 
-  // Brandon's fake backend has no Supabase session to refresh
-  if (process.env.USE_FAKE_BACKEND === "true") return response;
+  // Login and signup actions POST to these same URLs.
+  const entryPage = request.method === "GET" && ["/", "/login", "/sign_up"].includes(request.nextUrl.pathname);
+  function resumeSession() {
+    const redirect = NextResponse.redirect(new URL("/discovery", request.url));
+    redirect.headers.set("Cache-Control", "private, no-store");
+    // Preserve all chunks of a session refreshed during this request.
+    response.cookies.getAll().forEach(cookie => redirect.cookies.set(cookie));
+    return redirect;
+  }
+
+  if (process.env.USE_FAKE_BACKEND === "true") {
+    return entryPage && request.cookies.has("fake-auth-user-id") ? resumeSession() : response;
+  }
 
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -30,9 +41,8 @@ export async function proxy(request: NextRequest) {
 
   // Checks the session; if the access token expired, Supabase refreshes it and setAll saves the new cookies.
   // Don't remove this line, or users get randomly logged out.
-  await supabase.auth.getClaims();
-
-  return response;
+  const { data, error } = await supabase.auth.getClaims();
+  return entryPage && !error && data?.claims.sub ? resumeSession() : response;
 }
 
 // Runs on every page but skips static files like images and Next.js assets

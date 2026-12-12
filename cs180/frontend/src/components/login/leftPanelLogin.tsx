@@ -3,13 +3,13 @@ import { PublicProfileIllustration } from "@/components/profile-illustration/pub
 
 const LeftPanelLogin = () => {
   return (
-    <div className="relative flex min-h-screen w-full flex-col bg-background px-5 py-5 text-foreground md:px-8">
+    <div className="relative flex min-h-dvh w-full flex-col bg-background px-5 py-5 text-foreground md:px-8">
 
       <Logo />
 
       {/* Heading and people */}
-      <div className="mx-auto mt-2 flex w-full max-w-md flex-col items-center">
-        <h1 className="text-center text-5xl font-normal leading-tight tracking-tight md:text-5xl translate-y--10">
+      <div className="mx-auto my-auto pt-2 flex w-full max-w-md flex-col items-center">
+        <h1 className="text-center text-[clamp(1.75rem,min(4vw,5.5dvh),3rem)] font-normal leading-tight tracking-tight">
           Find people in your
           <br />
           R’Space Circle

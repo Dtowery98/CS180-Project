@@ -93,8 +93,8 @@ export default function BannerCalendar({ cardRef, name, avatarUrl, bannerUrl, ev
         : "Add";
     const canClick = name !== null && onAdd !== undefined && (friendStatus === "none" || friendStatus === "incoming");
     return (
-        <div ref={cardRef} className={`flex min-h-0 min-w-0 flex-col overflow-hidden rounded-3xl bg-calendar-surface lg:rounded-[calc(50*var(--frame-unit,0.9px))] ${editor ? "h-full" : ""}`}>
-            <div className="relative h-[min(273px,45%)] shrink-0 overflow-hidden [container-type:size] lg:h-[calc(273*var(--frame-unit,0.9px))]">
+        <div ref={cardRef} className={`flex min-h-0 min-w-0 flex-col overflow-hidden rounded-3xl bg-calendar-surface md:rounded-[clamp(24px,calc(50*var(--frame-unit,0.9px)),56px)] ${editor ? "h-full" : ""}`}>
+            <div className="relative h-[min(273px,45%)] shrink-0 overflow-hidden [container-type:size] md:h-[min(38%,calc(273*var(--frame-unit,0.9px)))]">
                 <div className="absolute inset-0 isolate">
                     <ImageLayer key={imageScope} src={bannerUrl ?? DISCOVERY_BANNER} fallback={DISCOVERY_BANNER} alt="" />
                     <div
@@ -110,7 +110,7 @@ export default function BannerCalendar({ cardRef, name, avatarUrl, bannerUrl, ev
                 {editor ? (
                     <div className="absolute bottom-[6%] left-[min(22px,8cqh)] right-3 z-20">{editor.details}</div>
                 ) : (!loading || name) && (
-                  <div className="absolute bottom-[6%] left-[min(22px,8cqh)]">
+                  <div className="absolute bottom-[6%] left-[min(22px,8cqh)] right-3">
                     <button
                         type="button"
                         onClick={onAdd}
@@ -125,7 +125,7 @@ export default function BannerCalendar({ cardRef, name, avatarUrl, bannerUrl, ev
                         )}
                     </button>
                     <div className="mt-0.5 flex items-center gap-2">
-                        <p className="text-[clamp(14px,13.2cqh,36px)] font-semibold leading-none text-white">
+                        <p className="truncate text-[clamp(14px,13.2cqh,36px)] font-semibold leading-none text-white">
                             {name ?? (hasSelection ? null : "No matches yet")}
                         </p>
                         <button

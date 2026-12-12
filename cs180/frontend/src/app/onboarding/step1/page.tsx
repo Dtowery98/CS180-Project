@@ -19,7 +19,7 @@ export default function OnboardingPage() {
   }
 
   return (
-    <main className="flex h-dvh w-full flex-col overflow-clip bg-background p-4 sm:px-8 sm:py-5">
+    <main className="flex h-dvh min-h-[36rem] w-full flex-col overflow-clip bg-background p-4 sm:px-8 sm:py-5">
       <div className="w-full shrink-0 pb-4">
         <OnboardingNavbar currentStep={1} totalSteps={5} />
       </div>

@@ -319,7 +319,7 @@ export default function DiscoveryCircle({
 
     return (
         <section className="min-h-0 min-w-0">
-            <div className="mx-auto flex h-full w-full max-w-[520px] flex-col">
+            <div className="mx-auto flex h-full w-full max-w-[520px] flex-col md:max-w-none">
                 {onViewChange && (
                     <div role="tablist" aria-label="Circle view" className="mx-auto mb-2 flex shrink-0 gap-1 rounded-full border border-field-border bg-field p-1">
                         {VIEW_TABS.map((tab, index) => {
@@ -344,7 +344,7 @@ export default function DiscoveryCircle({
                     </div>
                 )}
                 <div className="flex min-h-0 flex-1 items-start justify-center [container-type:size]">
-                    <div className="@container relative aspect-[471/555] w-[min(100%,84.86cqh)] overflow-hidden rounded-[min(50px,8cqh)] border border-field-border bg-circle-surface">
+                    <div className="@container relative h-full w-[min(100%,84.86cqh)] overflow-hidden rounded-[min(50px,8cqh)] border border-field-border bg-circle-surface">
                         {onFriendsLoadRetry && (
                             <div className="absolute inset-0 z-10 grid place-content-center gap-2 px-4 text-center text-sm text-label">
                                 <p role="status">Couldn&apos;t load your friends.</p>

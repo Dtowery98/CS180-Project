@@ -108,7 +108,7 @@ export default function NavBar({ name, avatarUrl, discoveryCardRef, onSearch, on
         <Link href="/discovery" aria-label="Go to discovery" className="justify-self-start">
           {/* --frame-unit is set by the discovery page; the fallbacks keep the size right elsewhere */}
           <Logo
-            className="w-20 sm:w-[112px] lg:w-[clamp(80px,calc(140*var(--frame-unit,0.8px)),112px)]"
+            className="w-20 sm:w-[112px] md:w-[clamp(80px,calc(140*var(--frame-unit,0.8px)),112px)]"
             captionClassName="text-[11px] font-normal text-label"
           />
         </Link>

@@ -15,7 +15,7 @@ const SingleLineTextBox = ({
 }: SingleLineTextBoxProps) => {
 
     return (
-        <div className="p-4">
+        <div className="w-full">
             <input
                 style={{ paddingLeft: '20px' }}
                 type={type}
