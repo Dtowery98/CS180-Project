@@ -8,7 +8,7 @@ import ProfileAvatar from "@/components/viewerData/profileAvatar";
 import { useViewerData } from "@/components/viewerData/viewerData";
 import Logo from "@/components/logo";
 import Button from "@/components/ui/button";
-import Calendar from "@/components/ui/calendar";
+import ClassSchedule from "@/components/classSearch/classSchedule";
 import ClassSearch from "@/components/classSearch/lazyClassSearch";
 import { useSavedSchedule } from "@/components/classSearch/useSavedSchedule";
 import { getFreeTimeSlots, sectionsToEvents } from "@/utils/schedule";
@@ -48,7 +48,7 @@ export default function OnboardingPage() {
 
   return (
     <main ref={scrollRef} className={`${styles.page} panel-scrollbar`}>
-      <div>
+      <div className="max-md:flex max-md:h-full max-md:flex-col">
       <header className={styles.header}>
         <div className={styles.headerTitleRow}>
           <Logo variant="schedule" className={styles.brand} />
@@ -94,7 +94,7 @@ export default function OnboardingPage() {
           </div>
         </div>
       </header>
-      <Calendar extraEvents={events} scheduleMode />
+      <ClassSchedule events={events} />
       <footer className={styles.footer}>
         <Button text="Continue" href="/onboarding/step3" className={styles.continue} />
       </footer>

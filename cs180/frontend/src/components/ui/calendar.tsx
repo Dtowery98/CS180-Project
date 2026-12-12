@@ -16,6 +16,7 @@ export interface CalendarEvent {
   start: number; // 0–23, inclusive
   end: number;   // 1–24, exclusive (9–11 AM = start 9, end 11)
   title: string;
+  courseCode?: string;
   location?: string;
   color: string;
   onRemove?: () => void;
@@ -32,8 +33,8 @@ interface CalendarProps {
 }
 
 // ---- Layout constants -------------------------------------------------
-const DAYS: Day[] = ["Mon", "Tue", "Wed", "Thu", "Fri"];
-const firstHour = 6;
+export const DAYS: Day[] = ["Mon", "Tue", "Wed", "Thu", "Fri"];
+export const firstHour = 6;
 const HOURS: number[] = Array.from({ length: 24 - firstHour }, (_, i) => firstHour + i); // 6 AM ... 11 PM
 const ROW_HEIGHT = 56;   // px per hour slot (matches h-14)
 const VISIBLE_ROWS = 9; // only 10 slots visible at once    
@@ -98,8 +99,9 @@ function layoutDayEvents(events: CalendarEvent[], day: Day, rowHeight: number, i
   });
 }
 
-function CalendarEventBlock({ event, position, top, height }: {
+function CalendarEventBlock({ event, position, top, height, compact }: {
   event: CalendarEvent;
+  compact?: boolean;
   position: CSSProperties;
   top: number;
   height: number;
@@ -113,7 +115,7 @@ function CalendarEventBlock({ event, position, top, height }: {
         className={`${styles.classBlock} ${event.color}`}
         style={{ ...position, top, height }}
       >
-        <strong className={event.onRemove ? styles.removableTitle : undefined}>{event.title}</strong>
+        <strong className={event.onRemove ? styles.removableTitle : undefined}>{compact ? event.courseCode ?? event.title : event.title}</strong>
         {/* The block has 1px of top padding, a 15px title and 13px detail rows. */}
         {height >= 29 && <div>{time}</div>}
         {height >= 42 && event.location && <div>{event.location}</div>}
@@ -132,14 +134,16 @@ function CalendarEventBlock({ event, position, top, height }: {
   );
 }
 
-function renderDayEvents(events: CalendarEvent[], day: Day) {
-  return layoutDayEvents(events, day, ROW_HEIGHT, 4).map(({ event, position }) => (
+export function renderDayEvents(events: CalendarEvent[], day: Day, rowHeight = ROW_HEIGHT, compact = false) {
+  const inset = compact ? 2 : 4;
+  return layoutDayEvents(events, day, rowHeight, inset).map(({ event, position }) => (
     <CalendarEventBlock
       key={event.id}
       event={event}
+      compact={compact}
       position={position}
-      top={(event.start - firstHour) * ROW_HEIGHT + 2}
-      height={Math.max(MIN_EVENT_HEIGHT, (event.end - event.start) * ROW_HEIGHT - 4)}
+      top={(event.start - firstHour) * rowHeight + 2}
+      height={Math.max(MIN_EVENT_HEIGHT, (event.end - event.start) * rowHeight - 4)}
     />
   ));
 }

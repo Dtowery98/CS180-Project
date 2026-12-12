@@ -92,6 +92,7 @@ export function sectionsToEvents(sections: SectionResult[], colorOffset = 0): Ca
           start: toHours(m.start_time!),
           end: toHours(m.end_time!),
           title: `${s.course_code} ${s.class_type ?? ""} ${s.section}`,
+          courseCode: s.course_code,
           location: m.building ? `${m.building} ${m.room ?? ""}` : undefined,
           color: SCHEDULE_EVENT_COLORS[(index + colorOffset) % SCHEDULE_EVENT_COLORS.length],
         }));

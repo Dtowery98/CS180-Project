@@ -8,7 +8,7 @@ import AddConnection from "@/components/connections/connectionsModal";
 import BannerCalendar from "@/components/discovery/bannerCalendar";
 import PictureUpload from "@/components/pictureUpload/pictureUpload";
 import { usePictureUploads } from "@/components/pictureUpload/usePictureUploads";
-import Calendar from "@/components/ui/calendar";
+import ClassSchedule from "@/components/classSearch/classSchedule";
 import type { Viewer } from "@/components/viewerData/viewerData";
 import { sectionsToEvents } from "@/utils/schedule";
 import EditOverlay from "./editOverlay";
@@ -118,7 +118,7 @@ export default function ProfileEditor({ viewer, name, discoveryCardRef, onSaveNa
     >
       <div
         ref={activePanel}
-        className={panel === "clubs" || panel === "connections" ? "panel-scrollbar max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-y-contain rounded-3xl bg-background sm:rounded-[36px]" : undefined}
+        className={panel === "clubs" || panel === "connections" ? "panel-scrollbar max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-y-contain rounded-3xl bg-background sm:rounded-[36px]" : editingClasses ? "max-md:flex max-md:h-full max-md:flex-col" : undefined}
       >
         {(panel === "clubs" || panel === "classes") && (
           <header className={`flex items-center justify-between gap-3 px-4 pb-3 pt-4 ${editingClasses ? "sm:px-10 sm:pt-6" : "sm:px-6 sm:pt-5"}`}>
@@ -198,7 +198,7 @@ export default function ProfileEditor({ viewer, name, discoveryCardRef, onSaveNa
           </section>
         )}
         {editingClasses && (
-          <section>
+          <section className="max-md:flex max-md:min-h-56 max-md:flex-1 max-md:flex-col">
             <div className="max-w-[532px] px-4 pb-4 sm:px-10">
               {schedule.savedSections ? (
                 <ClassSearch
@@ -214,7 +214,7 @@ export default function ProfileEditor({ viewer, name, discoveryCardRef, onSaveNa
               ) : <p role="status">Loading classes…</p>}
               {schedule.error && <p role="alert" className="text-sm text-red-400">{schedule.error}</p>}
             </div>
-            <Calendar scheduleMode extraEvents={events} />
+            <ClassSchedule events={events} />
           </section>
         )}
         {panel === "connections" && (

@@ -9,8 +9,11 @@ import { ActionSwapCascadeText } from "@/components/ui/action-swap-cascade";
 import type { FriendStatus } from "@/services/types";
 import { DISCOVERY_AVATAR, DISCOVERY_BANNER, DISCOVERY_FADE_SECONDS } from "./useDiscoveryPanel";
 import styles from "./bannerCalendar.module.css";
+import mobileStyles from "./mobileDiscovery.module.css";
+import MobileSchedule from "./mobileSchedule";
 
 type BannerCalendarProps = {
+    mobile?: boolean;
     cardRef?: Ref<HTMLDivElement>;
     name: string | null;          // selected match's name (null = nobody yet)
     avatarUrl?: string | null;
@@ -81,7 +84,7 @@ function DecodedImage({ src, alt, duration, onReady, onError }: {
     );
 }
 
-export default function BannerCalendar({ cardRef, name, avatarUrl, bannerUrl, events, eventLayerKey, transitionScope, imageScope = transitionScope, friendStatus = "none", busy = false, onAdd, warmClubs, onClubsClick, onScheduleRetry, editor }: BannerCalendarProps) {
+export default function BannerCalendar({ mobile, cardRef, name, avatarUrl, bannerUrl, events, eventLayerKey, transitionScope, imageScope = transitionScope, friendStatus = "none", busy = false, onAdd, warmClubs, onClubsClick, onScheduleRetry, editor }: BannerCalendarProps) {
 
     // What the Add button says and whether it can be clicked
     const addLabel =
@@ -91,8 +94,8 @@ export default function BannerCalendar({ cardRef, name, avatarUrl, bannerUrl, ev
         : "Add";
     const canClick = name !== null && onAdd !== undefined && (friendStatus === "none" || friendStatus === "incoming");
     return (
-        <div ref={cardRef} className={`flex min-h-0 min-w-0 flex-col overflow-hidden rounded-3xl bg-calendar-surface md:rounded-[clamp(24px,calc(50*var(--frame-unit,0.9px)),56px)] ${editor ? "h-full" : ""}`}>
-            <div className="relative h-[min(273px,45%)] shrink-0 overflow-hidden [container-type:size] md:h-[min(38%,calc(273*var(--frame-unit,0.9px)))]">
+        <div ref={cardRef} className={mobile ? mobileStyles.card : `flex min-h-0 min-w-0 flex-col overflow-hidden rounded-3xl bg-calendar-surface md:rounded-[clamp(24px,calc(50*var(--frame-unit,0.9px)),56px)] ${editor ? "h-full" : ""}`}>
+            <div className={mobile ? mobileStyles.cover : "relative h-[min(273px,45%)] shrink-0 overflow-hidden [container-type:size] md:h-[min(38%,calc(273*var(--frame-unit,0.9px)))]"}>
                 <div className="absolute inset-0 isolate">
                     <ImageLayer key={imageScope} src={bannerUrl ?? DISCOVERY_BANNER} fallback={DISCOVERY_BANNER} alt="" />
                     <div
@@ -101,14 +104,14 @@ export default function BannerCalendar({ cardRef, name, avatarUrl, bannerUrl, ev
                     />
                 </div>
                 {editor?.banner}
-                <div className={`absolute left-[10px] top-[14%] isolate size-[55cqh] overflow-hidden rounded-full bg-white/10 ${editor ? "z-20 max-sm:size-[35cqh]" : ""}`}>
+                <div className={mobile ? mobileStyles.avatar : `absolute left-[10px] top-[14%] isolate size-[55cqh] overflow-hidden rounded-full bg-white/10 ${editor ? "z-20 max-sm:size-[35cqh]" : ""}`}>
                     {avatarUrl && <ImageLayer key={imageScope} src={avatarUrl} fallback={DISCOVERY_AVATAR} alt={name ?? ""} />}
                     {editor?.avatar}
                 </div>
                 {editor ? (
                     <div className="absolute bottom-[6%] left-[min(22px,8cqh)] right-3 z-20">{editor.details}</div>
                 ) : name && (
-                  <div className="absolute bottom-[6%] left-[min(22px,8cqh)] right-3">
+                  <div className={mobile ? mobileStyles.details : "absolute bottom-[6%] left-[min(22px,8cqh)] right-3"}>
                     <button
                         type="button"
                         onClick={onAdd}
@@ -134,14 +137,15 @@ export default function BannerCalendar({ cardRef, name, avatarUrl, bannerUrl, ev
                             disabled={name === null || !onClubsClick}
                             className="h-[clamp(26px,16cqh,44px)] w-[clamp(68px,43cqh,116px)] shrink-0 cursor-pointer rounded-full border border-control-border bg-control-dark text-[clamp(11px,6cqh,16px)] font-semibold text-[#fafafa] disabled:cursor-default disabled:opacity-60"
                         >
-                            Clubs
+                            {mobile ? "View club" : "Clubs"}
                         </button>
                     </div>
                   </div>
                 )}
             </div>
             <div className="relative min-h-0 flex-1 [color-scheme:dark]" role="region" aria-label="Schedule" aria-busy={busy}>
-                <ScheduleCalendar fillHeight hideScrollbar={Boolean(editor)} extraEvents={events} eventLayerKey={eventLayerKey} eventLayerScope={transitionScope} />
+                {mobile ? <MobileSchedule events={events} /> :
+                    <ScheduleCalendar fillHeight hideScrollbar={Boolean(editor)} extraEvents={events} eventLayerKey={eventLayerKey} eventLayerScope={transitionScope} />}
                 {busy && (
                     <div key={transitionScope} className={styles.scheduleSkeleton} aria-hidden="true">
                         <span /><span /><span /><span />

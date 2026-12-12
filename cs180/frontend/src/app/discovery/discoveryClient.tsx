@@ -1,5 +1,7 @@
 "use client";
 import { Suspense, use, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useMobileViewport } from "@/components/ui/useMobileViewport";
+import styles from "@/components/discovery/mobileDiscovery.module.css";
 import BannerCalendar from "@/components/discovery/bannerCalendar";
 import DiscoveryCircle from "@/components/discovery/discoveryCircle";
 import NavBar from "@/components/navBar/navBar";
@@ -16,6 +18,7 @@ import { useDiscoveryFeed } from "./useDiscoveryFeed";
 
 const loadClubs = () => import("@/components/discovery/clubsModal");
 const ClubsModal = dynamic(loadClubs);
+const MobileCircle = dynamic(() => import("@/components/discovery/mobileCircle"));
 const ProfileEditor = dynamic(() => import("@/components/profilePage/profileEditor"));
 const emptyEvents: NonNullable<ReturnType<typeof useDiscoveryPanel>["events"]> = [];
 
@@ -26,6 +29,8 @@ function InitialFeed({ feed, onLoad }: { feed: Promise<DiscoveryPage | null>; on
 }
 
 export default function DiscoveryClient({ initialFeed }: { initialFeed: Promise<DiscoveryPage | null> }) {
+    const mobile = useMobileViewport();
+    const Circle = mobile ? MobileCircle : DiscoveryCircle;
     const { viewer, loadInbox, invalidateInbox } = useViewerData();
     const viewerId = viewer?.id;
     const { query: { view, filter }, page, loading, loadingMore, failed: feedError, changeQuery, revealMore, prefetchMore, setInitialFeed, retry: retryFeed } = useDiscoveryFeed(viewerId);
@@ -180,16 +185,24 @@ export default function DiscoveryClient({ initialFeed }: { initialFeed: Promise<
         sharedFreeHours: m.sharedFreeHours,
     })), [visibleMatches]);
     return (
-        <div className="mx-auto flex h-dvh min-h-[42rem] w-full max-w-[120rem] flex-col bg-background px-[clamp(1rem,3vw,4rem)] py-[clamp(6px,1dvh,16px)] md:min-h-[32rem] md:[--frame-unit:min(0.069444vw,0.097656dvh,1.4px)]">
+        <div className={mobile ? styles.page : "mx-auto flex h-dvh min-h-[42rem] w-full max-w-[120rem] flex-col bg-background px-[clamp(1rem,3vw,4rem)] py-[clamp(6px,1dvh,16px)] md:min-h-[32rem] md:[--frame-unit:min(0.069444vw,0.097656dvh,1.4px)]"}>
             <Suspense fallback={null}>
                 <InitialFeed feed={initialFeed} onLoad={setInitialFeed} />
             </Suspense>
-            <NavBar name={viewer?.name ?? ""} avatarUrl={viewer?.avatarUrl} discoveryCardRef={discoveryCardRef}
-                center={<DiscoverySearch filter={filter} count={page.count} view={view} onChange={changeFilter} />}
+            <NavBar compact={mobile} name={viewer?.name ?? ""} avatarUrl={viewer?.avatarUrl} discoveryCardRef={discoveryCardRef}
+                center={<DiscoverySearch compact={mobile} filter={filter} count={page.count} view={view} onChange={changeFilter} />}
             />
 
-            <div className="mx-auto mt-[clamp(8px,1.5dvh,24px)] grid min-h-0 w-full flex-1 grid-rows-[minmax(0,1.2fr)_minmax(0,1fr)] gap-3 md:max-w-[max(58rem,168dvh)] md:grid-cols-[minmax(0,60fr)_minmax(0,40fr)] md:grid-rows-[minmax(0,1fr)] md:gap-[clamp(1rem,4.5vw,6rem)]">
+            <div className={mobile ? styles.content : "mx-auto mt-[clamp(8px,1.5dvh,24px)] grid min-h-0 w-full flex-1 grid-rows-[minmax(0,1.2fr)_minmax(0,1fr)] gap-3 md:max-w-[max(58rem,168dvh)] md:grid-cols-[minmax(0,60fr)_minmax(0,40fr)] md:grid-rows-[minmax(0,1fr)] md:gap-[clamp(1rem,4.5vw,6rem)]"}>
+                {mobile && <div role="tablist" aria-label="Circle view" className={styles.tabs}>
+                    {(["forYou", "friends"] as const).map(value =>
+                        <button key={value} role="tab" aria-selected={view === value} onClick={() => changeView(value)}>
+                            {value === "forYou" ? "For You" : "Friends"}
+                        </button>
+                    )}
+                </div>}
                 <BannerCalendar
+                    mobile={mobile}
                     cardRef={discoveryCardRef}
                     name={selected?.full_name ?? null}
                     avatarUrl={selected ? selected.avatar_url ?? DISCOVERY_AVATAR : undefined}
@@ -205,7 +218,7 @@ export default function DiscoveryClient({ initialFeed }: { initialFeed: Promise<
                     warmClubs={() => { void loadClubs(); }}
                     onClubsClick={canInteract ? () => setClubsOpenFor(selectedId) : undefined}
                 />
-                <DiscoveryCircle
+                <Circle
                     people={people}
                     selectedId={selectedId}
                     onSelect={selectProfile}
