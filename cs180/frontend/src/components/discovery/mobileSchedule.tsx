@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState, type TouchEvent } from "react";
+import { useLayoutEffect, useRef, useState, type TouchEvent as ReactTouchEvent } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { animate, motion, useMotionValue, useReducedMotion, useTransform } from "motion/react";
 import { DAYS, firstHour, renderDayEvents, type CalendarEvent } from "../ui/calendar";
@@ -22,7 +22,7 @@ function campusWeek() {
     return { dates, today, label };
 }
 
-function distance({ touches }: TouchEvent) {
+function distance({ touches }: ReactTouchEvent) {
     const a = touches[0], b = touches[1];
     return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
 }
@@ -30,6 +30,7 @@ function distance({ touches }: TouchEvent) {
 export default function MobileSchedule({ events }: { events: CalendarEvent[] }) {
     const [week] = useState(campusWeek);
     const [{ start, count }, setRange] = useState({ start: week.today >= 5 ? 0 : Math.min(3, week.today), count: 2 });
+    const schedule = useRef<HTMLDivElement>(null);
     const body = useRef<HTMLDivElement>(null);
     const columns = useRef<HTMLDivElement>(null);
     const reduced = useReducedMotion();
@@ -38,6 +39,29 @@ export default function MobileSchedule({ events }: { events: CalendarEvent[] }) 
     const x = useTransform(offset, value => value + "%");
     const swipe = useRef<{ x: number; y: number; from?: number } | null>(null);
     const pinch = useRef<{ span: number; focus: number; start: number; count: number } | null>(null);
+
+    useLayoutEffect(() => {
+        const area = schedule.current;
+        if (!area) return;
+        // React's delegated touch listeners are passive. Cancel Safari's native
+        // gesture here, while still letting the touch coordinates reach React.
+        const options = { passive: false, capture: true };
+        function preventGesture(event: Event) {
+            if (event.cancelable) event.preventDefault();
+        }
+        function preventPinch(event: TouchEvent) {
+            if (event.touches.length > 1) preventGesture(event);
+        }
+        const gestures = ["gesturestart", "gesturechange", "gestureend"];
+        for (const type of gestures) area.addEventListener(type, preventGesture, options);
+        area.addEventListener("touchstart", preventPinch, options);
+        area.addEventListener("touchmove", preventPinch, options);
+        return () => {
+            for (const type of gestures) area.removeEventListener(type, preventGesture, options);
+            area.removeEventListener("touchstart", preventPinch, options);
+            area.removeEventListener("touchmove", preventPinch, options);
+        };
+    }, []);
 
     useLayoutEffect(() => {
         if (body.current) body.current.scrollTop = (9 - firstHour) * row;
@@ -52,7 +76,7 @@ export default function MobileSchedule({ events }: { events: CalendarEvent[] }) 
         setRange({ start: next, count });
     }
 
-    function begin(e: TouchEvent) {
+    function begin(e: ReactTouchEvent) {
         const a = e.touches[0], b = e.touches[1];
         swipe.current = b ? null : { x: a.clientX, y: a.clientY };
         if (!b || !columns.current) return;
@@ -62,7 +86,7 @@ export default function MobileSchedule({ events }: { events: CalendarEvent[] }) 
         pinch.current = { span: distance(e), focus, start, count };
     }
 
-    function panOrZoom(e: TouchEvent) {
+    function panOrZoom(e: ReactTouchEvent) {
         const origin = swipe.current;
         if (origin && columns.current && !reduced) {
             const dx = e.touches[0].clientX - origin.x;
@@ -82,7 +106,7 @@ export default function MobileSchedule({ events }: { events: CalendarEvent[] }) 
         if (count !== next || start !== first) setRange({ start: first, count: next });
     }
 
-    function end(e: TouchEvent) {
+    function end(e: ReactTouchEvent) {
         const origin = swipe.current;
         swipe.current = pinch.current = null;
         if (!origin || e.touches.length) return;
@@ -95,7 +119,7 @@ export default function MobileSchedule({ events }: { events: CalendarEvent[] }) 
     const visible = (index: number) => index >= start && index < start + count;
     const basis = 100 / count + "%";
     return (
-        <div className={styles.schedule} onTouchStart={begin} onTouchMove={panOrZoom} onTouchEnd={end}
+        <div ref={schedule} className={styles.schedule} onTouchStart={begin} onTouchMove={panOrZoom} onTouchEnd={end}
             onTouchCancel={() => { swipe.current = pinch.current = null; move(0); }}>
             <div className={styles.heading} data-count={count}>
                 <small>{week.label}</small>

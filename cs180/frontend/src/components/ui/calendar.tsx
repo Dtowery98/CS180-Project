@@ -129,7 +129,7 @@ function CalendarEventBlock({ event, position, top, height, mobile }: {
       if (tip !== "tap" || details.reason === "escape-key") setTip(open ? "hover" : null);
     } : undefined}>
       <TooltipTrigger
-        render={<div ref={mobile ? findDialog : undefined} tabIndex={0} role="group" aria-label={event.title} />}
+        render={<div ref={findDialog} tabIndex={0} role="group" aria-label={event.title} />}
         closeOnClick={!mobile}
         onClick={mobile ? e => {
           if (!(e.target as Element).closest("button")) setTip("tap");
@@ -138,10 +138,9 @@ function CalendarEventBlock({ event, position, top, height, mobile }: {
         className={`${styles.classBlock} ${event.color}`}
         style={{ ...position, top, height }}
       >
-        <strong className={event.onRemove ? styles.removableTitle : undefined}>{mobile ? event.courseCode ?? event.title : event.title}</strong>
-        {/* The block has 1px of top padding, a 15px title and 13px detail rows. */}
+        <strong className={event.onRemove ? styles.removableTitle : undefined}>{event.courseCode ?? event.title}</strong>
+        {/* The block needs 1px of padding, a 15px title and a 13px time line. */}
         {height >= 29 && <div>{mobile ? time.replace("–", "–\u200b") : time}</div>}
-        {!mobile && height >= 42 && event.location && <div>{event.location}</div>}
         {event.onRemove && (
           <button type="button" className={styles.removeClass} aria-label={`Remove ${event.title}`} onClick={event.onRemove}>
             <Image src={`${assets}/class-close.svg`} alt="" width={13} height={13} />

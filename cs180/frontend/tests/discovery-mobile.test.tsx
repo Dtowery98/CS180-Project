@@ -65,17 +65,35 @@ test("swipes advance one weekday and pinch zoom preserves the vertical position"
     expect(previous).toBeDisabled();
     expect(visible()).toHaveLength(2);
     body.scrollTop = 245;
-    fireEvent.touchStart(body, { touches: [point(260)] });
+    expect(fireEvent.touchStart(body, { touches: [point(260)] })).toBe(true);
+    expect(fireEvent.touchMove(body, { touches: [point(260)] })).toBe(true);
     fireEvent.touchEnd(body, { touches: [], changedTouches: [point(60)] });
     expect(visible()[0]).toHaveTextContent("Tue");
-    fireEvent.touchStart(body, { touches: [point(0), point(300)] });
-    fireEvent.touchMove(body, { touches: [point(100), point(200)] });
+    expect(fireEvent.touchStart(body, { touches: [point(0), point(300)] })).toBe(false);
+    expect(fireEvent.touchMove(body, { touches: [point(100), point(200)] })).toBe(false);
     expect(visible()).toHaveLength(5);
     expect(screen.queryByLabelText("Next day")).toBeNull();
     fireEvent.touchMove(body, { touches: [point(0), point(300)] });
     expect(visible()).toHaveLength(2);
     expect(visible()[0]).toHaveTextContent("Tue");
     expect(body.scrollTop).toBe(245);
+});
+
+test("Safari gesture cancellation stays inside the mounted schedule", () => {
+    const { container, unmount } = render(<MobileSchedule events={[]} />);
+    const body = container.querySelector("[data-lenis-prevent]")!;
+    const heading = container.querySelector("[aria-live]")!;
+    const gesture = (target: Element, type: string) =>
+        fireEvent(target, new Event(type, { bubbles: true, cancelable: true }));
+    for (const type of ["gesturestart", "gesturechange", "gestureend"]) {
+        expect(gesture(body, type)).toBe(false);
+        expect(gesture(heading, type)).toBe(false);
+        expect(gesture(document.body, type)).toBe(true);
+    }
+    expect(fireEvent.touchMove(document.body, { touches: [{}, {}] })).toBe(true);
+    unmount();
+    expect(gesture(body, "gesturestart")).toBe(true);
+    expect(fireEvent.touchMove(body, { touches: [{}, {}] })).toBe(true);
 });
 
 test("mobile cards keep locations in the tap tooltip", async () => {

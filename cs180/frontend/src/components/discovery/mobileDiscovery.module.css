@@ -65,7 +65,7 @@
 .heading[data-count="4"] button:first-of-type { left: calc(var(--gutter) - 19px); }
 .heading[data-count="4"] button:last-of-type { right: -9px; }
 .heading[data-count="4"] small { text-align: left; padding-left: 5px; }
-.hours { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 10px 0 calc(12px + env(safe-area-inset-bottom, 0px)); }
+.hours { touch-action: pan-y; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 10px 0 calc(12px + env(safe-area-inset-bottom, 0px)); }
 .card .hours { padding-bottom: calc(var(--safe) + 160 * var(--u)); }
 .grid { background-image: linear-gradient(#313131 1px, transparent 1px); }
 .times { background: #131313; }
