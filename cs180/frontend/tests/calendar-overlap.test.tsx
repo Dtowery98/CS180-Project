@@ -62,16 +62,22 @@ test("a Discovery event-layer swap keeps the grid and scroll position", () => {
   expect(screen.queryByRole("group", { name: "Old class" })).not.toBeInTheDocument();
 });
 
-test.each([true, false])("fits a room line in a 50-minute block and exposes it for shorter classes (schedule mode: %s)", async (scheduleMode) => {
+test.each([true, false])("desktop cards show course and time with full details on hover (schedule mode: %s)", async (scheduleMode) => {
   render(<Calendar scheduleMode={scheduleMode} extraEvents={[
-    event("CS 175", 16, 16 + 50 / 60, { location: "UG Teaching Learning Facility 0403" }),
-    event("CS 180", 17, 17.5, { location: "Engineering Building" }),
+    event("CS 175 Lecture 001", 16, 16 + 50 / 60, { courseCode: "CS 175", location: "UG Teaching Learning Facility 0403" }),
   ]} />);
 
   const regularClass = block("CS 175");
-  expect(regularClass).toHaveTextContent("UG Teaching Learning Facility 0403");
-  expect(parseFloat(regularClass.style.height)).toBeGreaterThanOrEqual(42);
+  expect(regularClass).toHaveTextContent(/^CS 1754:00.*4:50 PM$/);
+  fireEvent(regularClass, Object.assign(new MouseEvent("pointerover", { bubbles: true }), { pointerType: "mouse" }));
+  fireEvent.mouseEnter(regularClass);
+  expect(await screen.findByRole("tooltip")).toHaveTextContent(/CS 175 Lecture 001.*4:50 PM.*UG Teaching Learning Facility 0403/);
+});
 
+test.each([true, false])("short classes expose location on keyboard focus (schedule mode: %s)", async (scheduleMode) => {
+  render(<Calendar scheduleMode={scheduleMode} extraEvents={[
+    event("CS 180", 17, 17.5, { location: "Engineering Building" }),
+  ]} />);
   const shortClass = screen.getByRole("group", { name: "CS 180" });
   expect(shortClass).not.toHaveTextContent("Engineering Building");
   fireEvent.focus(shortClass);
