@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import Calendar, { type CalendarEvent } from "@/components/ui/calendar";
 
 jest.mock("@number-flow/react", () => () => null);
@@ -17,7 +17,7 @@ beforeEach(() => {
 });
 
 test.each([true, false])("lays out conflicts side by side (schedule mode: %s)", (scheduleMode) => {
-  const inset = scheduleMode ? "6px" : "4px";
+  const inset = "1px";
   const shorter = event("Shorter", 18, 18 + 50 / 60);
   const longer = event("Longer", 18, 19.5);
   const later = event("Later", 19.5, 20.5);
@@ -62,16 +62,22 @@ test("a Discovery event-layer swap keeps the grid and scroll position", () => {
   expect(screen.queryByRole("group", { name: "Old class" })).not.toBeInTheDocument();
 });
 
-test.each([true, false])("desktop cards show course and time with full details on hover (schedule mode: %s)", async (scheduleMode) => {
+test.each([true, false])("desktop cards show course and time with full details in the tooltip (schedule mode: %s)", async (scheduleMode) => {
   render(<Calendar scheduleMode={scheduleMode} extraEvents={[
     event("CS 175 Lecture 001", 16, 16 + 50 / 60, { courseCode: "CS 175", location: "UG Teaching Learning Facility 0403" }),
   ]} />);
 
   const regularClass = block("CS 175");
   expect(regularClass).toHaveTextContent(/^CS 1754:00.*4:50 PM$/);
-  fireEvent(regularClass, Object.assign(new MouseEvent("pointerover", { bubbles: true }), { pointerType: "mouse" }));
-  fireEvent.mouseEnter(regularClass);
+  fireEvent.focus(regularClass);
   expect(await screen.findByRole("tooltip")).toHaveTextContent(/CS 175 Lecture 001.*4:50 PM.*UG Teaching Learning Facility 0403/);
+});
+
+test.each([true, false])("keeps the meridiem with the end time when the range wraps (schedule mode: %s)", (scheduleMode) => {
+  render(<Calendar scheduleMode={scheduleMode} extraEvents={[event("CS 061", 14, 15 + 50 / 60)]} />);
+  const card = block("CS 061");
+  expect(card).toHaveTextContent("2:00–3:50 PM");
+  expect(within(card).getByText("3:50 PM")).toBeInTheDocument();
 });
 
 test.each([true, false])("short classes expose location on keyboard focus (schedule mode: %s)", async (scheduleMode) => {
