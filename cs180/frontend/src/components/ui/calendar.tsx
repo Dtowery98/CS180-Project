@@ -55,10 +55,11 @@ function formatHour(h: number): string {
   return `${hour}:${String(minutes).padStart(2,"0")} ${suffix}`;
 }
 
-function formatRange(start: number, end: number): string {
+function formatRange(start: number, end: number) {
   const startLabel = formatHour(start);
   const endLabel = formatHour(end);
-  return `${startLabel.slice(-2) === endLabel.slice(-2) ? startLabel.slice(0, -3) : startLabel}–${endLabel}`;
+  const from = startLabel.slice(-2) === endLabel.slice(-2) ? startLabel.slice(0, -3) : startLabel;
+  return { from, to: endLabel };
 }
 
 function layoutDayEvents(events: CalendarEvent[], day: Day, rowHeight: number, inset: number) {
@@ -106,7 +107,7 @@ function CalendarEventBlock({ event, position, top, height, mobile }: {
   top: number;
   height: number;
 }) {
-  const time = formatRange(event.start, event.end);
+  const { from, to } = formatRange(event.start, event.end);
   const [tip, setTip] = useState<"hover" | "tap" | null>(null);
   const [dialog, setDialog] = useState<HTMLDialogElement | null>(null);
   const findDialog = useCallback((element: HTMLDivElement | null) => {
@@ -140,7 +141,7 @@ function CalendarEventBlock({ event, position, top, height, mobile }: {
       >
         <strong className={event.onRemove ? styles.removableTitle : undefined}>{event.courseCode ?? event.title}</strong>
         {/* The block needs 1px of padding, a 15px title and a 13px time line. */}
-        {height >= 29 && <div>{mobile ? time.replace("–", "–\u200b") : time}</div>}
+        {height >= 29 && <div className={styles.classTime}><span>{from}–</span><span>{to}</span></div>}
         {event.onRemove && (
           <button type="button" className={styles.removeClass} aria-label={`Remove ${event.title}`} onClick={event.onRemove}>
             <Image src={`${assets}/class-close.svg`} alt="" width={13} height={13} />
@@ -149,7 +150,7 @@ function CalendarEventBlock({ event, position, top, height, mobile }: {
       </TooltipTrigger>
       <TooltipContent className="block wrap-anywhere" portalContainer={dialog}>
         <div className="font-semibold">{event.title}</div>
-        <div>{time}</div>
+        <div>{from}–{to}</div>
         {event.location && <div>{event.location}</div>}
       </TooltipContent>
     </Tooltip>
@@ -158,7 +159,7 @@ function CalendarEventBlock({ event, position, top, height, mobile }: {
 
 export function renderDayEvents(events: CalendarEvent[], day: Day, mobile?: { rowHeight: number; compact: boolean }) {
   const { rowHeight = ROW_HEIGHT, compact = false } = mobile ?? {};
-  const inset = compact ? 2 : 4;
+  const inset = mobile ? (compact ? 2 : 4) : 1;
   return layoutDayEvents(events, day, rowHeight, inset).map(({ event, position }) => (
     <CalendarEventBlock
       key={event.id}
@@ -244,7 +245,7 @@ export default function Calendar({ initialEvents = [], extraEvents = [], fillHei
             {DAYS.map((day) => (
               <div key={day} className={styles.day}>
                 {scheduleHours.map((hour) => <div key={hour} className={styles.hour} />)}
-                {layoutDayEvents(allEvents, day, SCHEDULE_ROW_HEIGHT, 6).map(({ event, position }) => (
+                {layoutDayEvents(allEvents, day, SCHEDULE_ROW_HEIGHT, 1).map(({ event, position }) => (
                   <CalendarEventBlock
                     key={event.id}
                     event={event}
